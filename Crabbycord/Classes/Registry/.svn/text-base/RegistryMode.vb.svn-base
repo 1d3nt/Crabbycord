@@ -1,0 +1,21 @@
+﻿'*************************************************************
+' 
+' DX Coders
+' Copyright 2001-2009 Simple Coders
+' All Rights Reserved 
+' Created: 09/14/09                                   *
+' Author: AtmaWeapon
+
+' NOTICE:  DX permits you to use, modify, and 
+' distribute this file in any way.   
+' DX takes no responsibility on how you use 
+' this code. It is strictly for learning purposes
+' and is not designed to cause harm. If you decide
+' to reuse this code please give credit where credit is due.
+'*************************************************************
+
+' Represents the desired access to a registry key.
+Public Enum RegistryMode
+    Read
+    ReadWrite
+End Enum

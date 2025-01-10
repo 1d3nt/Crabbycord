@@ -1,0 +1,200 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0-windows7.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <StartupObject>Sub Main</StartupObject>
+    <MyType>Console</MyType>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImportWindowsDesktopTargets>true</ImportWindowsDesktopTargets>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DocumentationFile>Crabbycord.xml</DocumentationFile>
+ <NoWarn>$(NoWarn);1591;42312</NoWarn>
+    <WarningsAsErrors>41999,42016,42017,42018,42019,42020,42021,42022,42032,42036</WarningsAsErrors>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DefineDebug>false</DefineDebug>
+    <DocumentationFile>Crabbycord.xml</DocumentationFile>
+ <NoWarn>$(NoWarn);1591;42312</NoWarn>
+    <WarningsAsErrors>41999,42016,42017,42018,42019,42020,42021,42022,42032,42036</WarningsAsErrors>
+  </PropertyGroup>
+  <PropertyGroup>
+    <OptionStrict>On</OptionStrict>
+  </PropertyGroup>
+  <PropertyGroup />
+  <PropertyGroup>
+    <ImportedNamespaces>Crabbycord.Classes.ApplicationFileSystem=False,Crabbycord.Classes.ApplicationFileSystem.AppConfig=False,Crabbycord.Classes.AsynchronousProcessor=False,Crabbycord.Classes.BotCommands.Commands=False,Crabbycord.Classes.BotConnection=False,Crabbycord.Classes.CuttlyApi=False,Crabbycord.Classes.ErrorHandling=False,Crabbycord.Classes.ErrorHandling.Classes=False,Crabbycord.Classes.ErrorHandling.ErrorReporter=False,Crabbycord.Classes.Extensions=False,Crabbycord.Classes.Messaging=False,Crabbycord.Classes.Utilities=False,Crabbycord.Classes.Utilities.HttpUtilities=False,Crabbycord.My.Resources=False,DSharpPlus=False,DSharpPlus.CommandsNext=False,DSharpPlus.Entities=False,DSharpPlus.Entities.DiscordChannel=False,DSharpPlus.EventArgs=False,DSharpPlus.Interactivity=False,DSharpPlus.Interactivity.Enums=False,DSharpPlus.Interactivity.Extensions=False,DSharpPlus.SlashCommands=False,Google.Apis.Services=False,Google.Apis.YouTube.v3=False,JetBrains.Annotations=False,Newtonsoft.Json=False,Newtonsoft.Json.Converters=False,Newtonsoft.Json.Linq=False,System.Data.SQLite=False,System.Diagnostics.CodeAnalysis=False,System.IO=False,System.Net=False,System.Net.Http=False,System.Runtime.CompilerServices=False,System.Runtime.Versioning=False,System.Text=False,System.Text.RegularExpressions=False,System.Text.RegularExpressions.Regex=False,System.Web=False,Microsoft.VisualBasic=True,System=True,System.Collections=True,System.Collections.Generic=True,System.Diagnostics=True,System.Linq=True,System.Xml.Linq=True,System.Threading.Tasks=True,Crabbycord=True</ImportedNamespaces>
+    <GeneratePackageOnBuild>False</GeneratePackageOnBuild>
+    <Copyright>Simple coders</Copyright>
+    <PackageIcon>krabby.ico</PackageIcon>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <RepositoryUrl>https://github.com/1d3nt/Crabbycord</RepositoryUrl>
+    <FileVersion>2.0.0.0</FileVersion>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="bin\Release\net8.0-windows7.0\Crabbycord\Settings\**" />
+    <Compile Remove="DeletedClasses\**" />
+    <EmbeddedResource Remove="bin\Release\net8.0-windows7.0\Crabbycord\Settings\**" />
+    <EmbeddedResource Remove="DeletedClasses\**" />
+    <None Remove="bin\Release\net8.0-windows7.0\Crabbycord\Settings\**" />
+    <None Remove="DeletedClasses\**" />
+  </ItemGroup>
+  <ItemGroup>
+    <Import Include="Crabbycord.Classes.ApplicationFileSystem" />
+    <Import Include="Crabbycord.Classes.ApplicationFileSystem.AppConfig" />
+    <Import Include="Crabbycord.Classes.AsynchronousProcessor" />
+    <Import Include="Crabbycord.Classes.BotCommands.Commands" />
+    <Import Include="Crabbycord.Classes.BotConnection" />
+    <Import Include="Crabbycord.Classes.CuttlyApi" />
+    <Import Include="Crabbycord.Classes.ErrorHandling" />
+    <Import Include="Crabbycord.Classes.ErrorHandling.Classes" />
+    <Import Include="Crabbycord.Classes.ErrorHandling.ErrorReporter" />
+    <Import Include="Crabbycord.Classes.Extensions" />
+    <Import Include="Crabbycord.Classes.Messaging" />
+    <Import Include="Crabbycord.Classes.Utilities" />
+    <Import Include="Crabbycord.Classes.Utilities.HttpUtilities" />
+    <Import Include="Crabbycord.My.Resources" />
+    <Import Include="DSharpPlus" />
+    <Import Include="DSharpPlus.CommandsNext" />
+    <Import Include="DSharpPlus.Entities" />
+    <Import Include="DSharpPlus.Entities.DiscordChannel" />
+    <Import Include="DSharpPlus.EventArgs" />
+    <Import Include="DSharpPlus.Interactivity" />
+    <Import Include="DSharpPlus.Interactivity.Enums" />
+    <Import Include="DSharpPlus.Interactivity.Extensions" />
+    <Import Include="DSharpPlus.SlashCommands" />
+    <Import Include="Google.Apis.Services" />
+    <Import Include="Google.Apis.YouTube.v3" />
+    <Import Include="JetBrains.Annotations" />
+    <Import Include="Newtonsoft.Json" />
+    <Import Include="Newtonsoft.Json.Converters" />
+    <Import Include="Newtonsoft.Json.Linq" />
+    <Import Include="System.Data.SQLite" />
+    <Import Include="System.Diagnostics.CodeAnalysis" />
+    <Import Include="System.IO" />
+    <Import Include="System.Net" />
+    <Import Include="System.Net.Http" />
+    <Import Include="System.Runtime.CompilerServices" />
+    <Import Include="System.Runtime.Versioning" />
+    <Import Include="System.Text" />
+    <Import Include="System.Text.RegularExpressions" />
+    <Import Include="System.Text.RegularExpressions.Regex" />
+    <Import Include="System.Web" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Update="My Project\Application.Designer.vb">
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Application.myapp</DependentUpon>
+      <DesignTime>True</DesignTime>
+    </Compile>
+    <Compile Update="My Project\Resources.Designer.vb">
+      <AutoGen>True</AutoGen>
+      <DesignTime>True</DesignTime>
+      <DependentUpon>Resources.resx</DependentUpon>
+    </Compile>
+    <Compile Update="My Project\Settings.Designer.vb">
+      <AutoGen>True</AutoGen>
+      <DependentUpon>Settings.settings</DependentUpon>
+      <DesignTimeSharedInput>True</DesignTimeSharedInput>
+    </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\.editorconfig">
+      <Link>.editorconfig</Link>
+    </None>
+    <None Update="LICENSE">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
+    <None Update="My Project\Application.myapp">
+      <Generator>MyApplicationCodeGenerator</Generator>
+      <LastGenOutput>Application.Designer.vb</LastGenOutput>
+    </None>
+    <None Update="My Project\Settings.settings">
+      <Generator>SettingsSingleFileGenerator</Generator>
+    </None>
+    <None Update="README.md">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
+    <None Update="Resources\krabby.ico">
+      <Pack>True</Pack>
+      <PackagePath>\</PackagePath>
+    </None>
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="krabby.ico" />
+    <EmbeddedResource Include="Resources\DiscordLogoTransparent.png" />
+    <EmbeddedResource Include="Resources\ngrok.exe" />
+    <EmbeddedResource Include="Resources\memes.txt" />
+    <EmbeddedResource Include="Resources\secrets.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <Folder Include="bin\Release\net8.0-windows7.0\Crabbycord\" />
+    <Folder Include="Classes\GoogleAPIs\YouTube\VideoAnnouncements\DataBase\" />
+    <Folder Include="Classes\Messaging\" />
+    <Folder Include="Classes\UserDataAccess\" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Betalgo.OpenAI" Version="8.7.2" />
+    <PackageReference Include="DSharpPlus" Version="4.5.0" />
+    <PackageReference Include="DSharpPlus.CommandsNext" Version="4.5.0" />
+    <PackageReference Include="DSharpPlus.Interactivity" Version="4.5.0" />
+    <PackageReference Include="DSharpPlus.SlashCommands" Version="4.5.0" />
+    <PackageReference Include="Google.Apis" Version="1.68.0" />
+    <PackageReference Include="Google.Apis.Auth" Version="1.68.0" />
+    <PackageReference Include="Google.Apis.Core" Version="1.68.0" />
+    <PackageReference Include="Google.Apis.YouTube.v3" Version="1.68.0.3617" />
+    <PackageReference Include="JetBrains.Annotations" Version="2024.3.0" />
+    <PackageReference Include="OpenWeatherAPI" Version="1.0.2" />
+    <PackageReference Include="Serilog" Version="4.2.0" />
+    <PackageReference Include="Serilog.Extensions.Logging" Version="8.0.0" />
+    <PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
+    <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
+    <PackageReference Include="System.Data.DataSetExtensions" Version="4.5.0" />
+    <PackageReference Include="Microsoft.AspNetCore.SystemWebAdapters" Version="1.4.0" />
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="9.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="9.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="9.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="9.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="9.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="9.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="9.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="9.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="9.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="9.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Primitives" Version="9.0.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="System.CodeDom" Version="9.0.0" />
+    <PackageReference Include="System.Data.SqlClient" Version="4.9.0" />
+    <PackageReference Include="System.Data.SQLite" Version="1.0.119" />
+    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="9.0.0" />
+    <PackageReference Include="System.Management" Version="9.0.0" />
+    <PackageReference Include="System.Net.Http.Json" Version="9.0.0" />
+    <PackageReference Include="System.Net.Security" Version="4.3.1" />
+    <PackageReference Include="System.Runtime.CompilerServices.Unsafe" Version="6.1.0" />
+    <PackageReference Include="System.Text.Encodings.Web" Version="9.0.0" />
+    <PackageReference Include="System.Text.Json" Version="9.0.0" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="Classes\BotOutput\LastYouTubeVideoInformation.vb" />
+    <Compile Remove="Classes\BotResponses\TellUserMessage.vb" />
+    <Compile Remove="Classes\BotResponses\UserMessageManager.vb" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Remove="Resources\botsecrets.json" />
+    <None Remove="Resources\DiscordLogoTransparent.png" />
+    <None Remove="Resources\ngrok.exe" />
+    <None Remove="Resources\secrets.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Update="My Project\Resources.resx">
+      <Generator>PublicVbMyResourcesResXFileCodeGenerator</Generator>
+      <CustomToolNamespace>My.Resources</CustomToolNamespace>
+      <LastGenOutput>Resources.Designer.vb</LastGenOutput>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

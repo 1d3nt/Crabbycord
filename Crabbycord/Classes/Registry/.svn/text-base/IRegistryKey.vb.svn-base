@@ -1,0 +1,26 @@
+﻿'*************************************************************
+' 
+' DX Coders
+' Copyright 2001-2009 Simple Coders
+' All Rights Reserved 
+' Created: 09/20/09                                   
+' Author: AtmaWeapon
+
+' NOTICE:  DX permits you to use, modify, and 
+' distribute this file in any way.   
+' DX takes no responsibility on how you use 
+' this code. It is strictly for learning purposes
+' and is not designed to cause harm. If you decide
+' to reuse this code please give credit where credit is due.
+'*************************************************************
+Imports System
+
+' Abstracts access to a registry key.
+Public Interface IRegistryKey
+    Inherits IDisposable
+
+    Sub DeleteValue(ByVal valueName As String)
+    Function GetValue(ByVal valueName As String, ByVal defaultValue As Object) As Object
+    Sub SetValue(ByVal valueName As String, ByVal value As Object)
+
+End Interface

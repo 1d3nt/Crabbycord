@@ -1,0 +1,180 @@
+﻿Imports Crabbycord.Classes.GoogleAPIs.YouTube.VideoAnnouncements.CustomEventArgs
+Imports Crabbycord.Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
+Imports Crabbycord.Classes.GoogleAPIs.YouTube.VideoAnnouncements.Session
+
+Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements
+
+    ''' <summary>
+    ''' Manages YouTube video subscriptions, handling subscription and unsubscription processes.
+    ''' </summary>
+    ''' <remarks>
+    ''' This class is responsible for subscribing to and unsubscribing from YouTube channels,
+    ''' and for managing the listener that handles video events. It maintains a dictionary
+    ''' of channel names and their corresponding IDs, allowing dynamic subscription management.
+    ''' </remarks>
+    Friend Class SubscriptionManager
+
+        ''' <summary>
+        ''' The callback URL used for ngrok forwarding.
+        ''' </summary>
+        ''' <remarks>
+        ''' - On production server, use the URL or public IP.
+        ''' - Examples:
+        '''     - https://mydomain.com
+        '''     - http://ip-address:port
+        ''' </remarks>
+        Private Const CallbackUrl As String = "https://legal-viper-bold.ngrok-free.app"
+
+        ''' <summary>
+        ''' The host used for the listener service. This is always "localhost".
+        ''' </summary>
+        Private Const Host As String = "localhost"
+
+        ''' <summary>
+        ''' The port used for the listener service. 
+        ''' If forwarding is enabled: The same port that was used in ngrok.
+        ''' If forwarding is disabled: 80 in https://mydomain.com case or port from http://ip-address:port.
+        ''' </summary>
+        Private Const Port As Integer = 8065
+
+        ''' <summary>
+        ''' The service that listens for YouTube video announcements.
+        ''' </summary>
+        Private _listener As ListenerService
+
+        ''' <summary>
+        ''' Dictionary to store channel names and their corresponding IDs for subscription.
+        ''' </summary>
+        Private ReadOnly _channelSubscriptions As New Dictionary(Of String, String) From {
+                {"ChannelNameDrGreer", "UCC6B4Y0oFACv9QBlf0ebBcg"},
+                {"ChannelNameOwner", "UCoez3A1Y_r3lfij12md9IRQ"}
+            }
+
+        ''' <summary>
+        ''' Starts the subscription process for the channels specified in the channelSubscriptions dictionary.
+        ''' </summary>
+        Public Async Function StartSubscriptionAsync() As Task
+            _listener = CreateListener()
+
+            AddHandler _listener.NewVideoPublished, AddressOf OnNewVideoPublished
+            AddHandler _listener.ChannelVerified, AddressOf OnChannelVerified
+
+            For Each channelId In _channelSubscriptions.Values
+                Await _listener.SubscribeAsync(channelId)
+            Next
+
+            Await _listener.StartAsync()
+
+            SaveSession(_listener.Session)
+
+            Console.WriteLine($"{StandardTimeFormat} Monitoring and listening for YouTube subscriptions.")
+        End Function
+
+        ''' <summary>
+        ''' Unsubscribes from all channels listed in the channelSubscriptions dictionary.
+        ''' </summary>
+        Public Async Function UnsubscribeFromAllChannelsAsync() As Task
+            If _listener IsNot Nothing Then
+                For Each channelId In _channelSubscriptions.Values
+                    Await _listener.UnsubscribeAsync(channelId)
+                Next
+                _listener.Stop()
+            End If
+        End Function
+
+        ''' <summary>
+        ''' Unsubscribes from a single YouTube channel based on the provided channel ID.
+        ''' </summary>
+        ''' <param name="channelId">The ID of the YouTube channel to unsubscribe from.</param>
+        ''' <returns>A task representing the asynchronous operation.</returns>
+        Public Async Function UnsubscribeFromChannelAsync(channelId As String) As Task
+            If _listener IsNot Nothing Then
+                If _channelSubscriptions.ContainsValue(channelId) Then
+                    Await _listener.UnsubscribeAsync(channelId)
+                End If
+            End If
+        End Function
+
+        ''' <summary>
+        ''' Creates a new instance of the ListenerService.
+        ''' </summary>
+        ''' <returns>
+        ''' A new instance of the ListenerService. If a session exists and its CallbackUrl matches the current CallbackUrl, 
+        ''' the ListenerService is created with the existing session. Otherwise, a new ListenerService is created with the specified Host, Port, and CallbackUrl.
+        ''' </returns>
+        Private Shared Function CreateListener() As ListenerService
+            Dim session = LoadSession()
+            If session IsNot Nothing AndAlso session.CallbackUrl <> CallbackUrl Then
+                session = Nothing
+            End If
+            If session Is Nothing Then
+                Return New ListenerService(Host, Port, CallbackUrl)
+            Else
+                Return New ListenerService(session)
+            End If
+        End Function
+
+        ''' <summary>
+        ''' Loads the listener session from the session file.
+        ''' </summary>
+        ''' <returns>
+        ''' The <see cref="ListenerSession"/> object if the session file exists and is successfully read;
+        ''' otherwise, returns <c>Nothing</c>.
+        ''' </returns>
+        Private Shared Function LoadSession() As ListenerSession
+            Dim sessionPath As String = GetSessionFilePath
+            If File.Exists(sessionPath) Then
+                Dim json As String = File.ReadAllText(sessionPath)
+                Return ListenerSession.FromJson(json)
+            Else
+                Return Nothing
+            End If
+        End Function
+
+        ''' <summary>
+        ''' Saves the listener session to the session file.
+        ''' </summary>
+        ''' <param name="session">
+        ''' The <see cref="ListenerSession"/> object to be saved.
+        ''' </param>
+        Private Shared Sub SaveSession(session As ListenerSession)
+            Dim sessionPath As String = GetSessionFilePath
+            Dim json As String = JsonConvert.SerializeObject(session)
+
+            If File.Exists(GetSessionFilePath) Then
+                File.WriteAllText(sessionPath, json)
+            End If
+        End Sub
+
+        ''' <summary>
+        ''' Handles the event when a new video is published.
+        ''' </summary>
+        ''' <param name="sender">
+        ''' The source of the event, typically an instance of <see cref="ListenerService"/>.
+        ''' </param>
+        ''' <param name="e">
+        ''' Contains event data, including the details of the published video.
+        ''' </param>
+        Private Shared Async Sub OnNewVideoPublished(sender As Object, e As VideoEventArgs)
+            Dim listener = CType(sender, ListenerService)
+            Dim channel = BotInstance.GetDefaultTextChannel()
+
+            Await channel.SendMessageAsync($"@here https://www.youtube.com/watch?v={e.Video.Id}")
+            SaveSession(listener.Session)
+        End Sub
+
+        ''' <summary>
+        ''' Handles the event when a channel is verified.
+        ''' </summary>
+        ''' <param name="sender">
+        ''' The source of the event, typically an instance of <see cref="ListenerService"/>.
+        ''' </param>
+        ''' <param name="e">
+        ''' Event arguments containing data about the channel verification.
+        ''' </param>
+        Private Shared Sub OnChannelVerified(sender As Object, e As EventArgs)
+            Dim service = CType(sender, ListenerService)
+            SaveSession(service.Session)
+        End Sub
+    End Class
+End Namespace
