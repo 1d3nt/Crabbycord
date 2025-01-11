@@ -102,6 +102,6 @@ The exact path may vary based on your project's configuration and build settings
 
 ## License
 
-GNU GENERAL PUBLIC LICENSE
+Creative Commons Attribution 4.0 International (CC BY 4.0)
 
 For details, please see the [LICENSE](LICENSE) file.
