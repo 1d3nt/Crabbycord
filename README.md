@@ -1,6 +1,6 @@
 ### **The Story of Crabby: From IRC to Discord**
 
-Crabby’s journey began in 2002, when a developer named **Tom** created it as a self-learning bot for IRC, written in **Java**. Tom’s vision was to build a bot that could automatically respond to users, learning from the conversations it participated in. The bot quickly became a popular addition to many IRC channels, thanks to its ability to evolve over time and offer clever responses.
+Crabby’s journey began in 2002, when a developer named **Duncan (Grumble Munter)** created the basic bot code using **PircBot** (http://www.jibble.org/pircbot.php). **Tom** later took Duncan's code and refactored it to make it more easily extensible, transforming it into Crabby 🦀. The bot quickly became a popular addition to many IRC channels, thanks to its ability to evolve over time and offer clever responses.
 
 #### **The Rebirth: Crabby on Discord**
 In more recent years, the project was revived and reimagined for a new platform: **Discord**. The goal was to modernize Crabby and make it a feature-rich bot that could interact with Discord servers, bringing the same fun and utility it once provided on IRC.
@@ -102,6 +102,6 @@ The exact path may vary based on your project's configuration and build settings
 
 ## License
 
-GNU GENERAL PUBLIC LICENSE
+Creative Commons Attribution 4.0 International (CC BY 4.0)
 
 For details, please see the [LICENSE](LICENSE) file.
