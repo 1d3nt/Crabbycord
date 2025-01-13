@@ -66,7 +66,6 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements
             Await _listener.StartAsync()
 
             SaveSession(_listener.Session)
-
             Console.WriteLine($"{StandardTimeFormat} Monitoring and listening for YouTube subscriptions.")
         End Function
 
@@ -137,7 +136,7 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements
         ''' <param name="session">
         ''' The <see cref="ListenerSession"/> object to be saved.
         ''' </param>
-        Private Shared Sub SaveSession(session As ListenerSession)
+        Friend Shared Sub SaveSession(session As ListenerSession)
             Dim sessionPath As String = GetSessionFilePath
             Dim json As String = JsonConvert.SerializeObject(session)
 
@@ -155,13 +154,49 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements
         ''' <param name="e">
         ''' Contains event data, including the details of the published video.
         ''' </param>
-        Private Shared Async Sub OnNewVideoPublished(sender As Object, e As VideoEventArgs)
+        ''' <remarks>
+        ''' This method handles the publication of new YouTube video notifications.
+        ''' 
+        ''' We use the <see cref="GetChannelIdFromVideoId"/> method to retrieve the channel ID associated with the
+        ''' published video, as there have been issues with unsubscribing from PubSubHubbub directly.
+        ''' By verifying the channel ID with the current list of subscribed channels (_channelSubscriptions),
+        ''' we ensure that the video announcement comes from a subscribed channel before sending a message.
+        ''' </remarks>
+        Private Async Sub OnNewVideoPublished(sender As Object, e As VideoEventArgs)
             Dim listener = CType(sender, ListenerService)
             Dim channel = BotInstance.GetDefaultTextChannel()
+            Dim videoId = e.Video.Id
+            Dim channelId = Await GetChannelIdFromVideoId(videoId)
 
-            Await channel.SendMessageAsync($"@here https://www.youtube.com/watch?v={e.Video.Id}")
-            SaveSession(listener.Session)
+            If channelId IsNot Nothing AndAlso _channelSubscriptions.ContainsValue(channelId) Then
+                Await channel.SendMessageAsync($"@here https://www.youtube.com/watch?v={videoId}")
+                SaveSession(listener.Session)
+            Else
+                BotInstance.SendDebugMessage($"Attempted to publish a YouTube video ({videoId}) that is not in the subscribed channels list.")
+            End If
         End Sub
+
+        ''' <summary>
+        ''' Retrieves the channel ID associated with a YouTube video ID.
+        ''' </summary>
+        ''' <param name="videoId">The ID of the YouTube video.</param>
+        ''' <returns>The channel ID as a string, or <c>Nothing</c> if an error occurs.</returns>
+        Private Shared Async Function GetChannelIdFromVideoId(videoId As String) As Task(Of String)
+            If String.IsNullOrWhiteSpace(videoId) Then
+                Return Nothing
+            End If
+
+            Try
+                Dim videoDetails = Await New GoogleServices().GetVideoDetails(videoId)
+                If videoDetails?.Snippet?.ChannelId IsNot Nothing Then
+                    Return videoDetails.Snippet.ChannelId
+                End If
+            Catch ex As Exception
+                ErrorUtils.HandleExceptionMessage("SubscriptionManager", "GetChannelIdFromVideoId", Nothing, $"Failed to get channel ID for video ID: {videoId}", ex)
+            End Try
+
+            Return Nothing
+        End Function
 
         ''' <summary>
         ''' Handles the event when a channel is verified.

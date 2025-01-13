@@ -7,7 +7,16 @@ Imports Crabbycord.Classes.GoogleAPIs.YouTube.VideoAnnouncements.Subscriptions
 Imports Crabbycord.Classes.GoogleAPIs.YouTube.VideoAnnouncements.WebService
 
 Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
-    Public Class ListenerService
+
+    ''' <summary>
+    ''' A service that listens for YouTube video announcements through PubSub notifications. 
+    ''' It manages subscriptions, processes video data, and raises events when new videos are published.
+    ''' </summary>
+    ''' <remarks>
+    ''' This class implements <see cref="IDisposable"/> to manage resources like the HTTP server and PubSub client.
+    ''' It allows subscribing, unsubscribing, and handling subscription verification for YouTube channels.
+    ''' </remarks>
+    Public NotInheritable Class ListenerService
         Implements IDisposable
 
         ''' <summary>
@@ -66,7 +75,7 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
         ''' <param name="e">
         ''' Contains the data for the event.
         ''' </param>
-        Protected Overridable Sub OnNewVideoPublished(e As VideoEventArgs)
+        Private Sub OnNewVideoPublished(e As VideoEventArgs)
             RaiseEvent NewVideoPublished(Me, e)
         End Sub
 
@@ -76,7 +85,7 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
         ''' <param name="e">
         ''' Contains the data for the event.
         ''' </param>
-        Protected Overridable Sub OnChannelVerified(e As EventArgs)
+        Private Sub OnChannelVerified(e As EventArgs)
             RaiseEvent ChannelVerified(Me, e)
         End Sub
 
@@ -258,11 +267,26 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
             End If
 
             _subscriptions.Remove(subscription)
+            UpdateSession()
 
             If _httpServer.IsRunning Then
                 Await _pubSubClient.UnsubscribeAsync(channelId, subscription.VerifyToken, _callbackUrl)
             End If
         End Function
+
+        ''' <summary>
+        ''' Updates the session with the current subscriptions and saves it to the session file.
+        ''' </summary>
+        ''' <remarks>
+        ''' This method is introduced to fix the issue where previous subscriptions were not being properly removed
+        ''' from the session file. It updates the session with the current subscription list and then saves it to the session file.
+        ''' This method might be removed in future versions if the subscription removal issue is fully resolved.
+        ''' </remarks>
+        Private Sub UpdateSession()
+            Dim updatedSession = Session
+            updatedSession.Subscriptions = _subscriptions
+            SubscriptionManager.SaveSession(updatedSession) 
+        End Sub
 
         ''' <summary>
         ''' Checks if a subscription for the specified channel ID exists.
@@ -398,7 +422,6 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
         ''' </summary>
         Public Sub Dispose() Implements IDisposable.Dispose
             Dispose(True)
-            GC.SuppressFinalize(Me)
         End Sub
 
         ''' <summary>

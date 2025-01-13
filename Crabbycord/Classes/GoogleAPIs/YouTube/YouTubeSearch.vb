@@ -8,7 +8,7 @@ Namespace Classes.GoogleAPIs.YouTube
     ''' <remarks>
     ''' This class provides methods for initializing the YouTube service and executing search queries.
     ''' </remarks> 
-    Friend Class YouTube
+    Friend MustInherit Class YouTube
 
         ''' <summary>
         ''' Dictionary mapping the YouTube resource kinds to functions extracting the corresponding resource IDs.
@@ -18,9 +18,9 @@ Namespace Classes.GoogleAPIs.YouTube
         ''' and return the corresponding resource ID.
         ''' </remarks>
         Private Shared ReadOnly KindMapping As New Dictionary(Of String, Func(Of SearchResult, String))() From {
-            {"youtube#video", Function(result) result.Id.VideoId},
-            {"youtube#channel", Function(result) result.Id.ChannelId},
-            {"youtube#playlist", Function(result) result.Id.PlaylistId}
+                {"youtube#video", Function(result) result.Id.VideoId},
+                {"youtube#channel", Function(result) result.Id.ChannelId},
+                {"youtube#playlist", Function(result) result.Id.PlaylistId}
             }
 
 #Disable Warning IDE1006 ' Naming Styles
