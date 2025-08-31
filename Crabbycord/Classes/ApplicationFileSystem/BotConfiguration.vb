@@ -72,6 +72,35 @@
         Public Property TwitchApiKey As String
 
         ''' <summary>
+        ''' Gets or sets the Plex server base URL used to connect to the Plex Media Server instance.
+        ''' </summary>
+        ''' <value>The Plex server base URL as a string.</value>
+        Public Property PlexServerBaseUrl As String
+
+        ''' <summary>
+        ''' Gets or sets the Plex API key used for authenticating requests to the Plex Media Server.
+        ''' </summary>
+        ''' <value>The Plex API key as a string.</value>
+        Public Property PlexApiKey As String
+
+        ''' <summary>
+        ''' Gets or sets the Custom Search Engine ID (CX) that identifies the Programmable Search Engine to use.
+        ''' </summary>
+        ''' <value>
+        ''' The search engine ID as a string.
+        ''' </value>
+        Public Property GoogleCustomSearchEngineId As String
+
+        ''' <summary>
+        ''' Gets or sets the Google Custom Search API key used exclusively for authenticating 
+        ''' requests to the Google Custom Search JSON API.
+        ''' </summary>
+        ''' <value>
+        ''' The Google Custom Search API key as a string.
+        ''' </value>
+        Public Property GoogleCustomSearchApiKey As String
+
+        ''' <summary>
         ''' Gets or sets the dictionary of weather poster URLs.
         ''' </summary>
         ''' <value>The dictionary of weather poster URLs, keyed by weather condition.</value>
@@ -92,8 +121,14 @@
                    Not String.IsNullOrEmpty(ImgFlipApiKeyUnmaintained) AndAlso
                    Not String.IsNullOrEmpty(TwitchClientId) AndAlso
                    Not String.IsNullOrEmpty(TwitchApiKey) AndAlso
+                   Not String.IsNullOrEmpty(GoogleCustomSearchEngineId) AndAlso
+                   Not String.IsNullOrEmpty(GoogleCustomSearchApiKey) AndAlso
+                   Not String.IsNullOrEmpty(PlexServerBaseUrl) AndAlso
+                   Not String.IsNullOrEmpty(PlexApiKey) AndAlso
                    WeatherPosters IsNot Nothing AndAlso WeatherPosters.Count > 0
         End Function
+
+
     End Class
 
         ''' <summary>

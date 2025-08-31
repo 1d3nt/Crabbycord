@@ -8,7 +8,7 @@ Namespace Classes.OpenWeatherApi
     ''' <remarks>
     ''' This class enables retrieval of comprehensive weather data such as temperature, wind, and humidity for a specified location.
     ''' </remarks>
-    Friend Class OpenWeather
+    Friend MustInherit Class OpenWeather
 
         ''' <summary>
         ''' Dictionary to map wind direction enum values to human-readable strings.

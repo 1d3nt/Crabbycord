@@ -1,9 +1,10 @@
-﻿Imports OpenAI
+﻿Imports Betalgo.Ranul.OpenAI
 Imports System.Timers
 Imports Crabbycord.Classes.ChatGpt.Classes
-Imports OpenAI.Managers
-Imports OpenAI.ObjectModels
-Imports OpenAI.ObjectModels.RequestModels
+Imports Betalgo.Ranul.OpenAI.Managers
+Imports Betalgo.Ranul.OpenAI.ObjectModels
+Imports Betalgo.Ranul.OpenAI.ObjectModels.RequestModels
+
 
 Namespace Classes.ChatGpt
 
@@ -299,17 +300,15 @@ Namespace Classes.ChatGpt
         ''' The method uses the ChatGPT model to generate responses based on the provided message,
         ''' and then sends the generated response segments to the Discord channel.
         ''' </remarks>
-        Friend Async Sub DisplayInteractionResponse()
+        Friend Async Function DisplayInteractionResponseAsync() As Task
             Dim channel = _discordInteractionData.Channel
             Dim question = _discordInteractionData.Message
             Dim tokenLimit = GetChatGptTokens(_discordInteractionData.Member)
             Dim responseSegments As List(Of String) = Await RequestChatGptResponse(question, tokenLimit)
-
             If responseSegments Is Nothing OrElse responseSegments.Count = 0 Then
                 Await channel.SendMessageAsync("ChatGPT is currently disabled. Please try again later.")
-                Exit Sub
+                Exit Function
             End If
-
             Try
                 For Each segment As String In responseSegments
                     Await channel.SendMessageAsync(segment)
@@ -318,7 +317,8 @@ Namespace Classes.ChatGpt
             Catch ex As Exception
                 ErrorUtils.HandleExceptionMessage("ChatGptInteractionHandler", "DisplayInteractionResponse", _discordInteractionData.Channel, question, ex)
             End Try
-        End Sub
+        End Function
+
 
         ''' <summary>
         ''' Gets the chatGPT tokens for a given Discord member.
@@ -566,11 +566,11 @@ Namespace Classes.ChatGpt
         ''' </remarks>
         Private Shared Function CreateChatRequest(messages As IList(Of ChatMessage), tokenLimit As Integer) As ChatCompletionCreateRequest
             Return New ChatCompletionCreateRequest() With {
-                .Messages = messages,
-                .Model = Models.Gpt_4o_mini_2024_07_18,
-                .Temperature = 0.5F,
-                .MaxTokens = tokenLimit,
-                .N = 1
+                    .Messages = messages,
+                    .Model = Models.Gpt_4o_mini_2024_07_18,
+                    .Temperature = 0.5F,
+                    .MaxTokens = tokenLimit,
+                    .N = 1
                 }
         End Function
 

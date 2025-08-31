@@ -271,7 +271,16 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
             If _httpServer.IsRunning Then
                 Await _pubSubClient.UnsubscribeAsync(channelId, subscription.VerifyToken, _callbackUrl)
             End If
+
+            SaveUpdatedSession()
         End Function
+
+        ''' <summary>
+        ''' Saves the current session with the updated subscriptions.
+        ''' </summary>
+        Private Sub SaveUpdatedSession()
+            SubscriptionManager.SaveSession(Session)
+        End Sub
 
         ''' <summary>
         ''' Checks if a subscription for the specified channel ID exists.
@@ -336,8 +345,8 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
         Private Sub OnRequest(sender As Object, e As RequestEventArgs)
             Try
                 Dim video = ParseVideoFromRequest(e.Body)
-                Dim subscription = If(video.ChannelId IsNot Nothing, 
-                                      _subscriptions.FirstOrDefault(Function(s) s.ChannelId = video.ChannelId), 
+                Dim subscription = If(video.ChannelId IsNot Nothing,
+                                      _subscriptions.FirstOrDefault(Function(s) s.ChannelId = video.ChannelId),
                                       Nothing)
 
 

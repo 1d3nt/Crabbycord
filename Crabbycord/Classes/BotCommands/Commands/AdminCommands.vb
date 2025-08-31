@@ -268,6 +268,33 @@ Namespace Classes.BotCommands.Commands
             End If
         End Function
 
+        ''' <summary>
+        ''' Displays the contents of the saved session JSON file in the debug room.
+        ''' </summary>
+        ''' <param name="commandContext">The context in which the command is executed.</param>
+        ''' <remarks>
+        ''' This command allows only the bot creator or guild owner to view the contents of the saved session JSON file.
+        ''' The contents are sent to the debug room for monitoring purposes.
+        ''' </remarks>
+        <UsedImplicitly>
+        <Command("show-session"), Description("Displays the contents of the saved session JSON file.")>
+        <Aliases("ss")>
+        <SuppressMessage("StaticMembers", "CA1822:Mark members as static", Justification:="Avoiding marking members as static to prevent breaking commands.")>
+        Public Async Function ShowSessionAsync(commandContext As CommandContext) As Task
+            If commandContext.IsBotCreatorOrGuildOwner() Then
+                Dim sessionPath As String = GetSessionFilePath()
+                If File.Exists(sessionPath) Then
+                    Dim jsonContents As String = File.ReadAllText(sessionPath)
+                    Dim debugMessage As String = $"```json{Environment.NewLine}{jsonContents}{Environment.NewLine}```"
+                    BotInstance.SendDebugMessage(debugMessage)
+                    Await commandContext.RespondAsync("The session JSON file has been sent to the debug room.")
+                Else
+                    Await commandContext.RespondAsync("The session JSON file does not exist.")
+                End If
+            Else
+                Await commandContext.RespondAsync("You do not have permission to execute this command.")
+            End If
+        End Function
 
         ''' <summary>Represents a context in which the logout command is executed.</summary>
         ''' <param name="commandContext">Represents a context in which a command is executed.</param>

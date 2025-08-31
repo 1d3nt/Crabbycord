@@ -38,6 +38,16 @@ Namespace Classes.MovieInformation
         Private ReadOnly _keywordSearch As String
 
         ''' <summary>
+        ''' The Plex API key used for accessing the Plex API.
+        ''' </summary>
+        Private ReadOnly _plexApiKey As String
+
+        ''' <summary>
+        ''' The server URL used to connect to the Plex server.
+        ''' </summary>
+        Private ReadOnly _serverUrl As String
+
+        ''' <summary>
         ''' Regular expression pattern for parsing movie title, optional year, and additional flags from the search query.
         ''' </summary>
         Private Const MoviePattern As String = "(?:-([ya]{1,2})\s*(\d{4})?)?\s*(.+)"
@@ -48,13 +58,17 @@ Namespace Classes.MovieInformation
         Private Shared ReadOnly MovieMatch As New Regex(MoviePattern)
 
         ''' <summary>
-        ''' Initializes a new instance of the OmdbApiHandler class with the specified API key and keyword search.
+        ''' Initializes a new instance of the PlexService class.
         ''' </summary>
         ''' <param name="apiKey">The API key used for accessing the OMDB API.</param>
         ''' <param name="keywordSearch">The keyword search used to query movie information.</param>
-        Friend Sub New(apiKey As String, keywordSearch As String)
+        ''' <param name="plexApiKey">The Plex API key used for accessing the Plex API.</param>
+        ''' <param name="serverUrl">The server URL used to connect to the Plex server.</param>
+        Friend Sub New(apiKey As String, keywordSearch As String, plexApiKey As String, serverUrl As String)
             _apiKey = apiKey
             _keywordSearch = keywordSearch
+            _plexApiKey = plexApiKey
+            _serverUrl = serverUrl
         End Sub
 
         ''' <summary>
@@ -66,21 +80,17 @@ Namespace Classes.MovieInformation
             If String.IsNullOrEmpty(omdbApiUrl) Then
                 Return CreateErrorEmbed("OMDB API URL is null or empty.")
             End If
-
             Dim omdbDataManager = New HttpClientManager(omdbApiUrl)
             Dim searchData As String = Await omdbDataManager.GetAsync()
             If String.IsNullOrEmpty(searchData) Then
                 Return CreateErrorEmbed("No data returned from OMDB API.")
             End If
-
             If IsMovieNotFound(searchData) Then
                 Return Nothing
             End If
-
             Dim parsedMovieData = JsonConvert.DeserializeObject(Of MovieData)(searchData)
             Dim includeAllDetails = MovieMatch.Match(_keywordSearch).Groups(1).Value.Contains("a"c)
-
-            Return BuildDiscordEmbed(parsedMovieData, includeAllDetails)
+            Return Await BuildDiscordEmbed(parsedMovieData, includeAllDetails)
         End Function
 
         ''' <summary>
@@ -88,10 +98,10 @@ Namespace Classes.MovieInformation
         ''' </summary>
         ''' <param name="movieData">The movie data containing movie information.</param>
         ''' <param name="includeAllDetails">A flag indicating whether to include all available details in the embed.</param>
-        ''' <returns>A DiscordEmbedBuilder object configured with movie details, or null if movieData is null or invalid.</returns>
-        Private Shared Function BuildDiscordEmbed(movieData As MovieData, includeAllDetails As Boolean) As DiscordEmbedBuilder
+        ''' <returns>A Task(Of DiscordEmbedBuilder) object configured with movie details, or Nothing if movieData is Nothing or invalid.</returns>
+        Private Async Function BuildDiscordEmbed(movieData As MovieData, includeAllDetails As Boolean) As Task(Of DiscordEmbedBuilder)
             If movieData Is Nothing Then Return Nothing
-            Dim embedBuilder = DiscordEmbedBuilder(movieData)
+            Dim embedBuilder = Await DiscordEmbedBuilder(movieData) ' Await the asynchronous method
             AddBasicMovieDetailsToEmbed(embedBuilder, movieData)
             If includeAllDetails Then
                 AddAdditionalMovieDetailsToEmbed(embedBuilder, movieData)
@@ -192,20 +202,93 @@ Namespace Classes.MovieInformation
         ''' Builds a Discord embed representation for displaying movie information.
         ''' </summary>
         ''' <param name="movieData">The movie data containing movie information.</param>
-        ''' <returns>A DiscordEmbedBuilder object configured with movie details, or null if movieData is null or invalid.</returns>
-        Private Shared Function DiscordEmbedBuilder(movieData As MovieData) As DiscordEmbedBuilder
+        ''' <returns>
+        ''' A <see cref="DiscordEmbedBuilder"/> object configured with movie details,
+        ''' or <c>Nothing</c> if <paramref name="movieData"/> is <c>Nothing</c> or invalid.
+        ''' </returns>
+        Private Async Function DiscordEmbedBuilder(movieData As MovieData) As Task(Of DiscordEmbedBuilder)
             If movieData Is Nothing Then
                 Return Nothing
             End If
-
-            Dim poster = If(movieData.Poster = "N/A", Nothing, movieData.Poster)
-            Return New DiscordEmbedBuilder With
-                {
-                    .Color = GetDefaultDiscordColor,
+            Dim poster As String = If(movieData.Poster = "N/A", Nothing, movieData.Poster)
+            Dim isOnPlex As Boolean = Await CheckIfMovieIsOnPlex(movieData.Title)
+            Dim embed As New DiscordEmbedBuilder() With {
+                    .Color = GetDefaultDiscordColor(),
                     .Title = If(String.IsNullOrEmpty(movieData.Title), "Unknown Title", $"{movieData.Title} ({movieData.Year})"),
-                    .Thumbnail = New DiscordEmbedBuilder.EmbedThumbnail() With {.Url = poster},
-                    .Footer = New DiscordEmbedBuilder.EmbedFooter() With {.Text = String.Empty}
-                }
+                        .Description = If(isOnPlex, "**It's on Plex!**", String.Empty)
+                    }
+            If Not String.IsNullOrWhiteSpace(poster) Then
+                embed.WithThumbnail(poster)
+            End If
+            Return embed
+        End Function
+
+        ''' <summary>
+        ''' Checks if the specified movie exists on the Plex server asynchronously.
+        ''' </summary>
+        ''' <param name="movieTitle">The title of the movie to check.</param>
+        ''' <returns>A task representing the asynchronous operation. The task result is True if the movie exists on Plex; otherwise, False.</returns>
+        Private Async Function CheckIfMovieIsOnPlex(movieTitle As String) As Task(Of Boolean)
+            Return Await FilmExistsAsync(_serverUrl, _plexApiKey, movieTitle)
+        End Function
+
+        ''' <summary>
+        ''' Searches the Plex server for a film or TV show by title.
+        ''' </summary>
+        ''' <param name="baseUrl">The base URL of the Plex server.</param>
+        ''' <param name="token">The Plex authentication token.</param>
+        ''' <param name="filmTitle">The title of the film or show to search for.</param>
+        ''' <returns>Returns True if the film or show is found in the Plex library; otherwise, False.</returns>
+        Private Shared Async Function FilmExistsAsync(baseUrl As String, token As String, filmTitle As String) As Task(Of Boolean)
+            Dim responseContent As String = Await SendPlexSearchRequest(baseUrl, token, filmTitle)
+            If String.IsNullOrEmpty(responseContent) Then
+                Return False
+            End If
+            Dim doc As XDocument = XDocument.Parse(responseContent)
+            If MovieExistsInPlex(doc, filmTitle) OrElse ShowExistsInPlex(doc, filmTitle) Then
+                Return True
+            End If
+            Return False
+        End Function
+
+        ''' <summary>
+        ''' Sends a search request to the Plex server and retrieves the response content.
+        ''' </summary>
+        ''' <param name="baseUrl">The base URL of the Plex server.</param>
+        ''' <param name="token">The Plex authentication token.</param>
+        ''' <param name="filmTitle">The title of the film or show to search for.</param>
+        ''' <returns>The response content as a string, or Nothing if the request fails.</returns>
+        Private Shared Async Function SendPlexSearchRequest(baseUrl As String, token As String, filmTitle As String) As Task(Of String)
+            Using client As New HttpClient()
+                Dim requestUrl As String = $"{baseUrl.TrimEnd("/"c)}/search?query={Uri.EscapeDataString(filmTitle)}&X-Plex-Token={token}"
+                Dim response As HttpResponseMessage = Await client.GetAsync(requestUrl)
+                If Not response.IsSuccessStatusCode Then
+                    Return Nothing
+                End If
+                Return Await response.Content.ReadAsStringAsync()
+            End Using
+        End Function
+
+        ''' <summary>
+        ''' Checks if a movie exists in the Plex library.
+        ''' </summary>
+        ''' <param name="doc">The XML document returned by the Plex API.</param>
+        ''' <param name="filmTitle">The title of the movie to search for.</param>
+        ''' <returns>True if the movie exists; otherwise, False.</returns>
+        Private Shared Function MovieExistsInPlex(doc As XDocument, filmTitle As String) As Boolean
+            Dim videoElements = doc.Descendants("Video")
+            Return (From video In videoElements Select video.Attribute("title")).Any(Function(titleAttribute) titleAttribute IsNot Nothing AndAlso String.Equals(titleAttribute.Value, filmTitle, StringComparison.OrdinalIgnoreCase))
+        End Function
+
+        ''' <summary>
+        ''' Checks if a TV show exists in the Plex library.
+        ''' </summary>
+        ''' <param name="doc">The XML document returned by the Plex API.</param>
+        ''' <param name="filmTitle">The title of the TV show to search for.</param>
+        ''' <returns>True if the TV show exists; otherwise, False.</returns>
+        Private Shared Function ShowExistsInPlex(doc As XDocument, filmTitle As String) As Boolean
+            Dim directoryElements = doc.Descendants("Directory").Where(Function(d) d.Attribute("type")?.Value = "show")
+            Return (From directoryElement In directoryElements Select directoryElement.Attribute("title")).Any(Function(titleAttribute) titleAttribute IsNot Nothing AndAlso String.Equals(titleAttribute.Value, filmTitle, StringComparison.OrdinalIgnoreCase))
         End Function
 
         ''' <summary>

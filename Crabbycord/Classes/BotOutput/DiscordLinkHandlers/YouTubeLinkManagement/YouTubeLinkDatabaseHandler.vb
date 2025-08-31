@@ -83,6 +83,9 @@ Namespace Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement
             Dim uploadTimeMessage As String = Await _messageHandler.GenerateUploadTimeMessageAsync(videoId, interactionData.Member)
             If Not String.IsNullOrEmpty(uploadTimeMessage) Then
                 Await MessageSender.SendMessageToChannelAsync("YouTubeLinkDatabaseHandler", _interactionData.Channel, String.Format(uploadTimeMessage, interactionData.Member.DisplayName))
+            Else
+                Dim debugChannel = BotInstance.GetDebugTextChannel()
+                Await MessageSender.SendMessageToChannelAsync("YouTubeLinkDatabaseHandler", debugChannel, $"We are still capturing every video ID temporarily, even though not outputting to the main channel: {videoId}")
             End If
             If Not uploadTimeMessage.Contains(String.Format(MessageHandler.FriendlyChannelErrorMessageFormatValue, videoId)) Then
                 Await InsertLinkAsync()

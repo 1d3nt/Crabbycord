@@ -133,16 +133,26 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements
         ''' <summary>
         ''' Saves the listener session to the session file.
         ''' </summary>
-        ''' <param name="session">
-        ''' The <see cref="ListenerSession"/> object to be saved.
-        ''' </param>
-        Private Shared Sub SaveSession(session As ListenerSession)
-            Dim sessionPath As String = GetSessionFilePath
+        ''' <param name="session">The <see cref="ListenerSession"/> object to be saved.</param>
+        Friend Shared Sub SaveSession(session As ListenerSession)
+            Dim sessionPath As String = GetSessionFilePath()
             Dim json As String = JsonConvert.SerializeObject(session)
-
-            If File.Exists(GetSessionFilePath) Then
+            If File.Exists(sessionPath) Then
                 File.WriteAllText(sessionPath, json)
             End If
+            SendDebugMessageForSession(json)
+        End Sub
+
+        ''' <summary>
+        ''' Sends the serialized session data to the debug channel to monitor unsubscriptions.
+        ''' </summary>
+        ''' <param name="json">The serialized JSON representation of the session.</param>
+        ''' <remarks>
+        ''' This method is used to monitor unsubscriptions due to previous errors where channels were not unsubscribed correctly.
+        ''' </remarks>
+        Private Shared Sub SendDebugMessageForSession(json As String)
+            Dim debugMessage As String = $"```json{Environment.NewLine}{json}{Environment.NewLine}```"
+            BotInstance.SendDebugMessage(debugMessage)
         End Sub
 
         ''' <summary>
@@ -169,10 +179,10 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements
             Dim channelId = Await GetChannelIdFromVideoId(videoId)
 
             If channelId IsNot Nothing AndAlso _channelSubscriptions.ContainsValue(channelId) Then
-                Await channel.SendMessageAsync($"@here https://www.youtube.com/watch?v={videoId}")
+                Await channel.SendMessageAsync($"https://www.youtube.com/watch?v={videoId}")
                 SaveSession(listener.Session)
             Else
-                BotInstance.SendDebugMessage($"Attempted to publish a YouTube video ({videoId}) that is not in the subscribed channels list.")
+                BotInstance.SendDebugMessage($"Attempted to publish a YouTube video ({videoId}), but the channel ID might be niothing or the video is not in the subscribed channels list.")
             End If
         End Sub
 

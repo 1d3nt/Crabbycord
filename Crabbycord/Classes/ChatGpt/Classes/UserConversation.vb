@@ -1,4 +1,4 @@
-﻿Imports OpenAI.ObjectModels.RequestModels
+﻿Imports Betalgo.Ranul.OpenAI.ObjectModels.RequestModels
 
 Namespace Classes.ChatGpt.Classes
 

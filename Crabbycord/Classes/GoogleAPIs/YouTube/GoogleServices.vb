@@ -26,7 +26,7 @@ Namespace Classes.GoogleAPIs.YouTube
         ''' Initializes the YouTube service with the provided API key and application name.
         ''' </summary>
         ''' <returns>The initialized YouTube service.</returns>
-        Private Function InitializeService() As YouTubeService Implements IGoogleServices.InitializeService
+        Friend Function InitializeService() As YouTubeService Implements IGoogleServices.InitializeService
             Return New YouTubeService(New BaseClientService.Initializer() With {
                 .ApiKey = AppConfig.BotConfiguration.GoogleApiKey,
                 .ApplicationName = BotName

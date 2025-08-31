@@ -8,6 +8,7 @@ Imports Crabbycord.Classes.BotOutput.RepostedLinksService
 Imports Crabbycord.Classes.BotOutput.RepostedLinksService.Classes
 Imports Crabbycord.Classes.BotCommands.UtilityCommands.ServiceStatus.DiscordServiceStatus
 Imports Crabbycord.Classes.BotCommands.UtilityCommands.WebSearchUtilities
+Imports Crabbycord.Classes.PlexApiHandler
 Imports Crabbycord.Classes.TwitchApi
 
 
@@ -124,13 +125,39 @@ Namespace Classes.BotCommands.Commands
         Public Async Function RetrieveMovieInformation(commandContext As CommandContext, <RemainingText, Description("Specifies that the command argument takes the rest of the input without parsing.")> remainingText As String) As Task
             If Not commandContext.IsBotBlackList() Then
                 Dim omdbApiKey = AppConfig.BotConfiguration.OmdbApiKey
-                Dim omdbApiHandler = New OmdbApiHandler(omdbApiKey, remainingText)
+                Dim plexApiKey = AppConfig.BotConfiguration.PlexApiKey
+                Dim plexServerUrl = AppConfig.BotConfiguration.PlexServerBaseUrl
+                Dim omdbApiHandler = New OmdbApiHandler(omdbApiKey, remainingText, plexApiKey, plexServerUrl )
                 Dim movieDataEmbed As DiscordEmbedBuilder = Await omdbApiHandler.RetrieveMovieDataFromApi()
 
                 If movieDataEmbed Is Nothing Then
-                    Await commandContext.RespondAsync("No movie found dickhead!")
+                    Await commandContext.RespondAsync("The requested movie could not be found in the Open Movie Database.")
                 Else
                     Await commandContext.RespondAsync(embed:=movieDataEmbed)
+                End If
+            End If
+        End Function
+
+        ''' <summary>
+        ''' Retrieves information using the Plex API to obtain media details.
+        ''' </summary>
+        ''' <param name="commandContext">Represents the context in which a command is executed.</param>
+        ''' <param name="remainingText">Media title or search query.</param>
+        ''' <returns>A Task representing the asynchronous operation.</returns>
+        <UsedImplicitly>
+        <Command("plex"), Description("Uses the Plex API to retrieve media information.")>
+        <Aliases("pm", "media", "library", "plexinfo", "plexsearch", "plexmedia")>
+        <SuppressMessage("StaticMembers", "CA1822:Mark members as static", Justification:="Avoiding marking members as static to prevent breaking commands.")>
+        Public Async Function RetrievePlexMediaInformation(commandContext As CommandContext, <RemainingText, Description("Specifies that the command argument takes the rest of the input without parsing.")> remainingText As String) As Task
+            If Not commandContext.IsBotBlackList() Then
+                Dim plexApiKey = AppConfig.BotConfiguration.PlexApiKey
+                Dim plexServerUrl = AppConfig.BotConfiguration.PlexServerBaseUrl
+                Dim plexApiHandler = New PlexService(plexApiKey, plexServerUrl, remainingText)
+                Dim mediaEmbed As DiscordEmbedBuilder = Await plexApiHandler.RetrieveMovieDataFromApi()
+                If mediaEmbed Is Nothing Then
+                    Await commandContext.RespondAsync("The requested movie is not available in the Plex library.")
+                Else
+                    Await commandContext.RespondAsync(embed:=mediaEmbed)
                 End If
             End If
         End Function
@@ -148,11 +175,11 @@ Namespace Classes.BotCommands.Commands
         Public Async Function RetrieveGameInformation(commandContext As CommandContext, <RemainingText, Description("Specifies that the command argument takes the rest of the input without parsing.")> remainingText As String) As Task
             If Not commandContext.IsBotBlackList() Then
                 Dim twitchClientId = AppConfig.BotConfiguration.TwitchClientId
-                Dim twitchClientSecret = AppConfig.BotConfiguration.TwitchApiKey
-                Dim twitchService = New TwitchService(twitchClientId, twitchClientSecret)
+                Dim twitchApiKey = AppConfig.BotConfiguration.TwitchApiKey
+                Dim twitchService = New TwitchService(twitchClientId, twitchApiKey)
                 Dim gameDataEmbed As DiscordEmbedBuilder = Await twitchService.StartAsync(remainingText)
                 If gameDataEmbed Is Nothing Then
-                    Await commandContext.RespondAsync("No game found!")
+                    Await commandContext.RespondAsync("The requested game could not be found in the library.")
                 Else
                     Await commandContext.RespondAsync(embed:=gameDataEmbed)
                 End If

@@ -190,13 +190,13 @@ Namespace Classes.BotConnection
         <SuppressMessage("ReSharper", "InactivePreprocessorBranch", Justification:="Suppressing warning for unreachable code block based on build configuration.")>
         Private Shared Function GetServerConfig() As BotConfig
             Dim serverConfig As BotConfig = Nothing
-            
-      
+
+
 #If DEBUG Then
             Const debugServerName = "secondserver"
             AppConfig.BotConfiguration.Discord.Servers.TryGetValue(debugServerName, serverConfig)
 
-' ReSharper disable once InactivePreprocessorBranch
+            ' ReSharper disable once InactivePreprocessorBranch
 #Else
             Const releaseServerName = "squatjuice"
             AppConfig.BotConfiguration.Discord.Servers.TryGetValue(releaseServerName, serverConfig)
@@ -287,6 +287,7 @@ Namespace Classes.BotConnection
         End Function
 
 #Region " Event Handlers "
+
         ''' <summary>
         ''' Adds event handlers for various Discord events and CommandsNext commands.
         ''' </summary>
@@ -409,6 +410,7 @@ Namespace Classes.BotConnection
         End Function
 
 #Region " Message Create "
+
         ''' <summary>
         ''' Processes the creation of a message.
         ''' </summary>
@@ -653,15 +655,22 @@ Namespace Classes.BotConnection
         ''' <summary>
         ''' Displays information that the client is ready.
         ''' </summary>
-        ''' <param name="e">Represents arguments for Ready event.</param>
-        ''' <returns>A task representing the asynchronous operation.</returns>m>
-        Private Shared Function HandleClientReady(sender As DiscordClient, e As ReadyEventArgs) As Task
-            Const responseBuilderClientReady = "Connection handshake completed successfully. The client is now fully operational and ready to process requests."
+        ''' <param name="sender">The Discord client instance that raised the event.</param>
+        ''' <param name="e">Represents arguments for the Ready event.</param>
+        ''' <returns>A task representing the asynchronous operation.</returns>
+        Private Shared Async Function HandleClientReady(sender As DiscordClient, e As ReadyEventArgs) As Task
+            Const responseBuilderClientReady As String = "Connection handshake completed successfully. The client is now fully operational and ready to process requests."
             FourTwenty.Start()
+            WineFriday.Start()
+
+            ' LotteryMute.CheckTimeoutTyrantRole()
 
             LogMessage(DiscordClientLogger, responseBuilderClientReady)
-            Return Task.CompletedTask
+
+            Await Task.CompletedTask
         End Function
+
+
 
         ''' <summary>
         ''' Handles the creation of an invitation to a guild.
@@ -858,7 +867,7 @@ Namespace Classes.BotConnection
             If debugChannel IsNot Nothing Then
                 Dim fullMessage As String = GetFullMessage(message, className)
                 Dim messageToSend As String = GetTruncatedMessageIfNeeded(fullMessage, maxMessageLength, notice)
-                Await MessageSender.SendMessageToChannelAsync("BotInstance", debugChannel, messageToSend )
+                Await MessageSender.SendMessageToChannelAsync("BotInstance", debugChannel, messageToSend)
             End If
         End Sub
 
