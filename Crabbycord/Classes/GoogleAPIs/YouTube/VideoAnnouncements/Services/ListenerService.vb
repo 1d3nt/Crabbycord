@@ -267,26 +267,11 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
             End If
 
             _subscriptions.Remove(subscription)
-            UpdateSession()
 
             If _httpServer.IsRunning Then
                 Await _pubSubClient.UnsubscribeAsync(channelId, subscription.VerifyToken, _callbackUrl)
             End If
         End Function
-
-        ''' <summary>
-        ''' Updates the session with the current subscriptions and saves it to the session file.
-        ''' </summary>
-        ''' <remarks>
-        ''' This method is introduced to fix the issue where previous subscriptions were not being properly removed
-        ''' from the session file. It updates the session with the current subscription list and then saves it to the session file.
-        ''' This method might be removed in future versions if the subscription removal issue is fully resolved.
-        ''' </remarks>
-        Private Sub UpdateSession()
-            Dim updatedSession = Session
-            updatedSession.Subscriptions = _subscriptions
-            SubscriptionManager.SaveSession(updatedSession) 
-        End Sub
 
         ''' <summary>
         ''' Checks if a subscription for the specified channel ID exists.

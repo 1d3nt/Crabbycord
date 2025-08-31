@@ -136,7 +136,7 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements
         ''' <param name="session">
         ''' The <see cref="ListenerSession"/> object to be saved.
         ''' </param>
-        Friend Shared Sub SaveSession(session As ListenerSession)
+        Private Shared Sub SaveSession(session As ListenerSession)
             Dim sessionPath As String = GetSessionFilePath
             Dim json As String = JsonConvert.SerializeObject(session)
 
