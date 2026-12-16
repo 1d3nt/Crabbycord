@@ -5,17 +5,12 @@ Namespace Classes.BotResponses
     ''' <summary>
     ''' Handles emoji user commands.
     ''' </summary>
-    Friend Class EmojiUser
+    Friend MustInherit Class EmojiUser
 
         ''' <summary>
         ''' The pattern for the emoji user command message.
         ''' </summary>
         Private Const EmojiUserMessagePattern As String = "([0-9]+) (.*)"
-
-        ''' <summary>
-        ''' The Regex instance to match the emoji user command message.
-        ''' </summary>
-        Private Shared ReadOnly EmojiUserMessageMatch As New Regex(EmojiUserMessagePattern, RegexOptions.IgnoreCase Or RegexOptions.Compiled)
 
         ''' <summary>
         ''' A lock used to manage access to a resource, allowing multiple threads for reading or exclusive access for writing.
@@ -30,11 +25,11 @@ Namespace Classes.BotResponses
         ''' <param name="message">The message content.</param>
         ''' <returns>A Task representing the asynchronous operation.</returns>
         Friend Shared Async Function CreateEmojiUserMessage(discordChannel As DiscordChannel, discordMessageAuthor As DiscordMember, message As String) As Task
-            Dim userMessage = EmojiUserMessageMatch.Match(message)
+            Dim userMessage = Instance.GetRegex(EmojiUserMessagePattern, RegexOptions.IgnoreCase).Match(message)
             Dim memberId = userMessage.Groups(1).Value
             Dim content = FormatContent(memberId, discordMessageAuthor, userMessage.Groups(2).Value)
             WriteToFile(content)
-            Await SendConfirmationMessageAsync(discordChannel, discordMessageAuthor)
+            Await SendConfirmationMessageAsync(discordChannel, discordMessageAuthor).ConfigureAwait(False)
         End Function
 
         ''' <summary>
@@ -74,7 +69,7 @@ Namespace Classes.BotResponses
         ''' <returns>A Task representing the asynchronous operation.</returns>
         Private Shared Async Function SendConfirmationMessageAsync(discordChannel As DiscordChannel, discordMember As DiscordMember) As Task
             Dim message = $"Ok {discordMember.DisplayName}..."
-            Await MessageSender.SendMessageToChannelAsync("EmojiUser", discordChannel, message)
+            Await MessageSender.SendMessageToChannelAsync("EmojiUser", discordChannel, message).ConfigureAwait(False)
         End Function
     End Class
 End Namespace

@@ -4,7 +4,7 @@ Imports Microsoft.Win32
 Namespace Classes.Registry
 
     ''' <summary>
-    ''' Provides access to a registry key and implements <see cref="IRegistryKey"/> and <see cref="IDisposable"/>.
+    ''' Provides access to a registry key and implements <see cref="Classes.Registry.Interfaces.IRegistryKey"/> and <see cref="IDisposable"/>.
     ''' </summary>
     Friend Class MicrosoftRegistryKey
         Implements IRegistryKey, IDisposable

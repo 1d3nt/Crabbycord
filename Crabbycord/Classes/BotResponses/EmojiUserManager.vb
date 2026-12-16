@@ -1,25 +1,35 @@
-﻿Namespace Classes.BotResponses
+﻿Imports System.IO
+Imports System.Linq
+Imports System.Threading
+Imports DSharpPlus.EventArgs
+Imports DSharpPlus.Entities
+
+Namespace Classes.BotResponses
 
     ''' <summary>
-    '''     <copyright file="EmojiUserManager.vb" company="SimpleCoders">
-    '''          Copyright (c) Simple Coders. All rights reserved.  
-    '''     </copyright>                                                                
+    ''' Provides functionality to manage emoji interactions for users.
     ''' </summary>
-    Friend Class EmojiUserManager
+    Friend MustInherit Class EmojiUserManager
 
         ''' <summary>
         ''' Checks to see if there is a saved emoji for the user.
         ''' </summary>
         ''' <param name="e">Represents arguments for MessageCreateEventArgs event.</param>
         Friend Shared Sub CheckEmojiUser(e As MessageCreateEventArgs)
+            Dim filePath As String = GetEmojiUserMessageData
+
+            If Not File.Exists(filePath) Then
+                Exit Sub
+            End If
+
             Dim authorId = e.Author.Id
             Dim member = BotInstance.GetDiscordMemberAsync(authorId)
 
-            Dim q = File.ReadAllLines(GetEmojiUserMessageData)
+            Dim q = File.ReadAllLines(filePath)
             Dim message = q.Where(Function(n) n.StartsWith(CStr(member.Id))).FirstOrDefault()
             Dim removed = q.Where(Function(n) Not n.StartsWith(CStr(member.Id)))
 
-            File.WriteAllLines(GetEmojiUserMessageData, removed)
+            File.WriteAllLines(filePath, removed)
 
             If message IsNot Nothing Then
                 Dim query = message.Split(SeparatorValue, StringSplitOptions.RemoveEmptyEntries)
@@ -36,7 +46,7 @@
                     End If
 
                     e.Message.CreateReactionAsync(DiscordEmoji.FromName(BotInstance.MClient, emojis))
-                    Threading.Thread.Sleep(750)
+                    Thread.Sleep(750)
                 Next
 
                BotInstance.SendDebugMessage(output)
@@ -44,6 +54,3 @@
         End Sub
     End Class
 End Namespace
-
-' TODO: only allow one queued item per user!
-

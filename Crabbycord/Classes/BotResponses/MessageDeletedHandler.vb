@@ -9,7 +9,7 @@
     ''' and send the message to the Discord channel. 
     ''' It is crucial for managing the bot's interactions with users in the Discord server.
     ''' </remarks>
-    Friend Class MessageDeletedHandler
+    Friend MustInherit Class MessageDeletedHandler
 
         ''' <summary>
         ''' Asynchronously creates a random response based on predefined messages and sends it to the specified Discord channel, mentioning a specific member.

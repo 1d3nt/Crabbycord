@@ -6,7 +6,7 @@
     ''' <remarks>
     ''' This class provides predefined messages intended for use when someone is leaving or not participating.
     ''' </remarks>
-    Friend Class LeavingMessages
+    Friend MustInherit Class LeavingMessages
 
         ''' <summary>
         ''' An array of leaving responses.

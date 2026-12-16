@@ -5,7 +5,7 @@ Namespace Classes.BotCommands.UtilityCommands.ServiceStatus.DiscordServiceStatus
     ''' <summary>
     ''' Provides mappings for status indicators to descriptions and colors.
     ''' </summary>
-    Friend Class StatusMapper
+    Friend MustInherit Class StatusMapper
         Friend Shared ReadOnly StatusDescriptions As New Dictionary(Of StatusIndicator, String)() From {
                 {StatusIndicator.None, "Indicates that all systems are operational and there are no reported issues."},
                 {StatusIndicator.Minor, "Indicates that there are minor issues affecting some Discord services, but overall functionality is still operational."},

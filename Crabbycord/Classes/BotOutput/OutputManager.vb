@@ -1,8 +1,8 @@
-﻿Imports Crabbycord.Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement
-Imports Crabbycord.Classes.BotOutput.TellServiceHandler
-Imports Crabbycord.Classes.BotResponses
+﻿Imports Crabbycord.Classes.BotResponses
 Imports Crabbycord.Classes.BotResponses.Memes
-
+Imports Crabbycord.Classes.BotOutput.UserStatsHandler
+Imports Crabbycord.Classes.BotOutput.TellServiceHandler
+Imports Crabbycord.Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement
 
 Namespace Classes.BotOutput
 
@@ -14,22 +14,22 @@ Namespace Classes.BotOutput
     ''' </summary>
     Friend MustInherit Class OutputManager
 
-#Region "Regular Expressions"
+        ''' <summary>
+        ''' The Tenor GIF URL for the Rednex "Old Pop in an Oak" trigger.
+        ''' </summary>
+        Private Const RednexGifUrl As String = "https://tenor.com/view/rednex-old-pop-in-an-oak-gif-21063881"
 
         ''' <summary>
-        ''' Represents a pseudo-random number generator, which is an algorithm that produces a sequence of numbers that meet certain statistical requirements for randomness.
+        ''' The Tenor GIF URL for the Ricky Berwick "I love crackers" response.
         ''' </summary>
-        Private Shared ReadOnly Rng As New Random
+        Private Const CrackersResponseGifUrl As String = "https://c.tenor.com/duktlz53wg0AAAAC/i-love-crackers-ricky-berwick.gif"
 
-        ''' <summary>
-        ''' The command api pattern.
-        ''' </summary>
+#Region " Regular Expressions Constants "
+
+        '''' <summary>
+        '''' The command api pattern.
+        '''' </summary>
         Private Const CommandPattern As String = "(?<=^\bcrabby ).*$"
-
-        ''' <summary>
-        ''' The command match instance.
-        ''' </summary>
-        Private Shared ReadOnly CommandMatch As New Regex(CommandPattern, RegexOptions.IgnoreCase Or RegexOptions.Compiled)
 
         ''' <summary>
         ''' The Bot mention regular expression pattern.
@@ -37,19 +37,9 @@ Namespace Classes.BotOutput
         Private Const MentionedPattern As String = "(?=\b(crabby|crabz|crab|krabby|krab)\b)"
 
         ''' <summary>
-        ''' The Bot mention regular expression instance.
-        ''' </summary>
-        Private Shared ReadOnly MentionedMatch As New Regex(MentionedPattern, RegexOptions.IgnoreCase Or RegexOptions.Compiled)
-
-        ''' <summary>
         ''' The greetings regular expression pattern.
         ''' </summary>
         Private Const GreetingPattern As String = "(?=\b(hello|hi|hey|howdy|boo|allo)\b)"
-
-        ''' <summary>
-        ''' The greetings regular expression instance.
-        ''' </summary>
-        Private Shared ReadOnly GreetingMatch As New Regex(GreetingPattern, RegexOptions.IgnoreCase Or RegexOptions.Compiled)
 
         ''' <summary>
         ''' The YouTube regular expression pattern.
@@ -58,19 +48,9 @@ Namespace Classes.BotOutput
         Private Const YoutubePattern As String = "(?:https?:\/\/)?(?:www\.)?(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/|youtube\.com\/shorts\/|youtube\.com\/live\/)([^""&?\/\s]{11})"
 
         ''' <summary>
-        ''' The YouTube regular expression instance.
-        ''' </summary>
-        Private Shared ReadOnly YoutubeMatch As New Regex(YoutubePattern, RegexOptions.IgnoreCase Or RegexOptions.Compiled)
-
-        ''' <summary>
         ''' The rage emojis mention regular expression pattern.
         ''' </summary>
         Private Const RageEmojisPattern As String = "(?=.*\b(:rage:|angry|mad|fuck off|cunt|bamboo\b))"
-
-        ''' <summary>
-        ''' The rage emojis mention regular expression instance.
-        ''' </summary>
-        Private Shared ReadOnly RageEmojisMatch As New Regex(RageEmojisPattern, RegexOptions.IgnoreCase Or RegexOptions.Compiled)
 
         ''' <summary>
         ''' The heart emojis mention regular expression pattern.
@@ -79,29 +59,14 @@ Namespace Classes.BotOutput
         Private Const HeartEmojisPattern As String = "(?=.*\b(<3|:heart:|love|smitten|loves)\b)"
 
         ''' <summary>
-        ''' The heart mention regular expression instance.
-        ''' </summary>
-        Private Shared ReadOnly HeartEmojisMatch As New Regex(HeartEmojisPattern, RegexOptions.IgnoreCase Or RegexOptions.Compiled)
-
-        ''' <summary>
         ''' The user summon regular expression pattern.
         ''' </summary>
         Private Const SummonPattern As String = "(?<=^\bsummon ).*$"
 
         ''' <summary>
-        ''' The user summon regular expression instance.
+        ''' The tell user or role regular expression pattern.
         ''' </summary>
-        Private Shared ReadOnly SummonMatch As New Regex(SummonPattern, RegexOptions.IgnoreCase Or RegexOptions.Compiled)
-
-        ''' <summary>
-        ''' The tell user regular expression pattern.
-        ''' </summary>
-        Private Const TellUserPattern As String = "^tell <@\d{18}>(.*)$"
-
-        ''' <summary>
-        ''' The user tell regular expression instance.
-        ''' </summary>
-        Private Shared ReadOnly TellUserMatch As New Regex(TellUserPattern, RegexOptions.IgnoreCase Or RegexOptions.Compiled)
+        Private Const TellUserPattern As String = "^tell\s+<@!?[&]?\d{17,20}>(.*)$"
 
         ''' <summary>
         ''' The emoji user regular expression pattern.
@@ -109,30 +74,16 @@ Namespace Classes.BotOutput
         Private Const EmojiUserPattern As String = "(?<=^\bemoji ).*$"
 
         ''' <summary>
-        ''' The emoji user regular expression instance.
-        ''' </summary>
-        Private Shared ReadOnly EmojiUserMatch As New Regex(EmojiUserPattern, RegexOptions.IgnoreCase Or RegexOptions.Compiled)
-
-        ''' <summary>
         ''' The meme starts with regular expression pattern.
         ''' </summary>
         Private Const StartsWithPattern As String = "^\.[a-z]+"
-
-        ''' <summary>
-        ''' The user summon regular expression instance.
-        ''' </summary>
-        Private Shared ReadOnly StartsWithMatch As New Regex(StartsWithPattern, RegexOptions.IgnoreCase Or RegexOptions.Compiled)
 
         ''' <summary>
         ''' The leaving message with regular expression pattern.
         ''' </summary>
         Private Const LeavingMessagePattern As String = "(?=.*\b(does|leaves|departs|sleeps|night|bed|sleepy)\b)"
 
-        ''' <summary>
-        ''' The leaving message regular expression instance.
-        ''' </summary>
-        Private Shared ReadOnly LeavingMessageMatch As New Regex(LeavingMessagePattern, RegexOptions.IgnoreCase Or RegexOptions.Compiled)
-#End Region ' Regular Expressions
+#End Region ' Regular Expressions Constants
 
         ''' <summary>
         ''' Responsible for handling all bot messages to the appropriate channels.
@@ -143,28 +94,34 @@ Namespace Classes.BotOutput
         ''' </remarks>
         Friend Shared Async Sub MessageCreateManager(e As MessageCreateEventArgs)
             Try
+                If e.Author.IsBot Then
+                    Exit Sub
+                End If
+
                 Dim discordMessage = e.Message
                 Dim channel = e.Channel
                 Dim content = e.Message.Content
-                Dim member = BotInstance.GetDiscordMemberAsync(e.Author.Id).Result
+                Dim member = Await BotInstance.GetDiscordMemberAsync(e.Author.Id).ConfigureAwait(False)
+
+                Await HandleUserStatsTracker(channel, member, content).ConfigureAwait(False)
 
                 Select Case True
-                    Case TellUserMatch.IsMatch(content) : HandleTellUserMessage(channel, member, content) : Exit Sub
-                    Case discordMessage.Content = "https://tenor.com/view/rednex-old-pop-in-an-oak-gif-21063881" : Await channel.SendMessageAsync("https://c.tenor.com/duktlz53wg0AAAAC/i-love-crackers-ricky-berwick.gif")
-                    Case YoutubeMatch.IsMatch(content) : YouTubeLinkFactory.HandleYouTubeLinkAsync(discordMessage, channel, member) : Exit Sub
-                    Case SummonMatch.IsMatch(content) : SummonMessageHandler.Summoned(channel, SummonBuilder(content)) : Exit Sub
-                    Case EmojiUserMatch.IsMatch(content) : Await EmojiUser.CreateEmojiUserMessage(channel, member, content) : Exit Sub
-                    Case StartsWithMatch.IsMatch(content) : DisplayMemeIfExists.Display(discordMessage, channel, member, StartsWithMatch.Match(content).Value) : Exit Sub
-                    Case CommandMatch.IsMatch(content) : CommandFactory.DispatchCommand(New DiscordInteractionData With {.Member = member, .Channel = channel, .Message = ExtractCommand(content)}) : Exit Sub
+                    Case Instance.GetRegex(TellUserPattern, RegexOptions.IgnoreCase).IsMatch(content) : Await HandleTellUserMessageAsync(channel, member, content).ConfigureAwait(False) : Exit Sub
+                    Case discordMessage.Content = RednexGifUrl : Await channel.SendMessageAsync(CrackersResponseGifUrl).ConfigureAwait(False)
+                    Case Instance.GetRegex(YoutubePattern, RegexOptions.IgnoreCase).IsMatch(content) : Await YouTubeLinkFactory.HandleYouTubeLinkAsync(discordMessage, channel, member).ConfigureAwait(False): Exit Sub
+                    Case Instance.GetRegex(SummonPattern, RegexOptions.IgnoreCase).IsMatch(content) : Await SummonMessageHandler.Summoned(New BotInteractionContext With {.Member = member, .Channel = channel, .Message = SummonBuilder(content)}).ConfigureAwait(False) : Exit Sub
+                    Case Instance.GetRegex(EmojiUserPattern, RegexOptions.IgnoreCase).IsMatch(content) : Await EmojiUser.CreateEmojiUserMessage(channel, member, content).ConfigureAwait(False): Exit Sub
+                    Case Instance.GetRegex(StartsWithPattern, RegexOptions.IgnoreCase).IsMatch(content) : DisplayMemeIfExists.Display(discordMessage, channel, member, Instance.GetRegex(StartsWithPattern, RegexOptions.IgnoreCase).Match(content).Value) : Exit Sub
+                            Case Instance.GetRegex(CommandPattern, RegexOptions.IgnoreCase).IsMatch(content) : CommandFactory.DispatchCommand(New BotInteractionContext With {.Member = member, .Channel = channel, .Message = ExtractCommand(content)}) : Exit Sub             
                 End Select
 
-                If CBool(Rng.Next(0, ResponseExecutionProbability)) Then
+                If CBool(BotRandom.Instance.Next(0, ResponseExecutionProbability)) Then
                     Select Case True
-                        Case MentionedMatch.IsMatch(content) : BotMentionedHandler.RespondToBotMentionAsync(channel, discordMessage.Content)
-                        Case GreetingMatch.IsMatch(content) : BotGreetingsMessagesHandler.GreetingsMentionedAsync(channel)
-                        Case RageEmojisMatch.IsMatch(content) : RageMentionHandler.Mentioned(channel, member.DisplayName)
-                        Case HeartEmojisMatch.IsMatch(content) : HeartMentionHandler.RespondToMentionAsync(channel, content, member.DisplayName)
-                        Case LeavingMessageMatch.IsMatch(content) : LeavingMessageHandler.MentionedAsync(channel, member.DisplayName)
+                        Case Instance.GetRegex(MentionedPattern, RegexOptions.IgnoreCase).IsMatch(content) : BotMentionedHandler.RespondToBotMentionAsync(channel, discordMessage.Content)
+                        Case Instance.GetRegex(GreetingPattern, RegexOptions.IgnoreCase).IsMatch(content) : BotGreetingsMessagesHandler.GreetingsMentionedAsync(channel)
+                        Case Instance.GetRegex(RageEmojisPattern, RegexOptions.IgnoreCase).IsMatch(content) : RageMentionHandler.Mentioned(channel, member.DisplayName)
+                        Case Instance.GetRegex(HeartEmojisPattern, RegexOptions.IgnoreCase).IsMatch(content) : HeartMentionHandler.RespondToMentionAsync(channel, content, member.DisplayName)
+                        Case Instance.GetRegex(LeavingMessagePattern, RegexOptions.IgnoreCase).IsMatch(content) : LeavingMessageHandler.MentionedAsync(channel, member.DisplayName)
                     End Select
                 End If
             Catch ex As Exception
@@ -173,26 +130,42 @@ Namespace Classes.BotOutput
         End Sub
 
         ''' <summary>
-        ''' Handles the tell user message functionality, integrating both the old and new implementations.
+        ''' Handles user messaging statistics processing, isolating the storage service lifecycle inside a using statement.
         ''' </summary>
         ''' <param name="channel">The Discord channel where the message was sent.</param>
         ''' <param name="member">The Discord member who sent the message.</param>
         ''' <param name="content">The content of the message.</param>
-        Private Shared Async Sub HandleTellUserMessage(channel As DiscordChannel, member As DiscordMember, content As String)
+        Private Shared Async Function HandleUserStatsTracker(channel As DiscordChannel, member As DiscordMember, content As String) As Task
+            Dim interactionData As New BotInteractionContext With {
+                    .Channel = channel,
+                    .Member = member,
+                    .Message = content ' Passing the content variable to the .Message property
+                    }
+
+            Using statsService As New UserStatsStorageService(interactionData)
+                Await statsService.InsertMessageIntoDatabaseAsync().ConfigureAwait(false)
+            End Using
+        End Function
+
+        ''' <summary>
+        ''' Handles the tell user or role message functionality.
+        ''' </summary>
+        ''' <param name="channel">The Discord channel where the message was sent.</param>
+        ''' <param name="member">The Discord member who sent the message.</param>
+        ''' <param name="message">The content of the message.</param>
+        Private Shared Async Function HandleTellUserMessageAsync(channel As DiscordChannel, member As DiscordMember, message As String) As Task
             If Not member.IsBotBlackList() Then
-                Dim interactionData As New DiscordInteractionData With {
-                        .Member = member,
-                        .Channel = channel,
-                        .Message = content
+                Dim interactionData As New BotInteractionContext With {
+                            .Channel = channel,
+                            .Member = member,
+                            .Message = message
                         }
 
-                Dim tellMessageService As New TellMessageStorageService(interactionData)
-                Await tellMessageService.InsertMessageIntoDatabase()
-
-                tellMessageService.Dispose()
+                Using tellMessageService As New TellMessageStorageService(interactionData)
+                    Await tellMessageService.InsertMessageIntoDatabase().ConfigureAwait(False)
+                End Using
             End If
-        End Sub
-
+        End Function
         ''' <summary>
         ''' Displays information on the deleted message in the Discord channel.
         ''' </summary>
@@ -205,8 +178,8 @@ Namespace Classes.BotOutput
         ''' </remarks>
         Friend Shared Async Sub HandleMessageDeletion(e As MessageDeleteEventArgs)
             If Not SharedResources.BotIsDeletingMessage Then
-                Dim member = Await BotInstance.GetDiscordMemberAsync(e.Message.Author.Id)
-                Await MessageDeletedHandler.MentionedAsync(e.Channel, member)
+                Dim member = Await BotInstance.GetDiscordMemberAsync(e.Message.Author.Id).ConfigureAwait(false)
+                Await MessageDeletedHandler.MentionedAsync(e.Channel, member).ConfigureAwait(false)
             End If
 
             SharedResources.BotIsDeletingMessage = False
@@ -219,7 +192,7 @@ Namespace Classes.BotOutput
         ''' <returns>The uppercase equivalent of the current string.</returns>
         Private Shared Function SummonBuilder(message As String) As String
             Dim content As String = message
-            Return SummonMatch.Match(content).Value.ToUpper()
+            Return Instance.GetRegex(SummonPattern, RegexOptions.IgnoreCase).Match(content).Value.ToUpper()
         End Function
 
         ''' <summary>
@@ -229,7 +202,7 @@ Namespace Classes.BotOutput
         ''' <returns>The string minus the first word.</returns>
         Private Shared Function ExtractCommand(message As String) As String
             Dim content As String = message
-            Return CommandMatch.Match(content).Value
+            Return Instance.GetRegex(CommandPattern, RegexOptions.IgnoreCase).Match(content).Value
         End Function
     End Class
 End Namespace

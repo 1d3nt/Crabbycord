@@ -3,7 +3,7 @@
     ''' <summary>
     ''' Provides utility methods for Discord-related operations.
     ''' </summary>
-    Public Class DiscordUtilities
+    Friend MustInherit Class DiscordUtilities
 
         ''' <summary>
         ''' Builds a path to the posted Discord message.

@@ -183,7 +183,17 @@ Namespace Classes.MovieInformation.Classes
 
             For Each info In _propertyInfos
                 Dim value = info.GetValue(Me, Nothing)
-                sb.AppendLine($"{info.Name}: {If(value IsNot Nothing, value.ToString(), "(null)")}")
+                Dim displayValue As String
+
+                If value Is Nothing Then
+                    displayValue = "(null)"
+                ElseIf String.IsNullOrWhiteSpace(value.ToString()) Then
+                    displayValue = "(empty)"
+                Else
+                    displayValue = value.ToString()
+                End If
+
+                sb.AppendLine($"{info.Name}: {displayValue}")
             Next info
 
             Return sb.ToString()

@@ -9,7 +9,7 @@
     ''' create a random message, and send the message to the Discord channel. 
     ''' It is crucial for managing the bot's interactions with users in the Discord server.
     ''' </remarks>
-    Friend Class BotMentionedHandler
+    Friend MustInherit Class BotMentionedHandler
 
         ''' <summary>
         ''' Sends a random response to a specified Discord channel if the message does not start with "crabby".

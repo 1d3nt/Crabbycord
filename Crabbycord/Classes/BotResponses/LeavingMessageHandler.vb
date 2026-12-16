@@ -10,7 +10,7 @@
     ''' create a random response relevant to those keywords, and send the response to the Discord channel.
     ''' It is crucial for managing the bot's interactions with users in the Discord server based on the content of their messages.
     ''' </remarks>
-    Friend Class LeavingMessageHandler
+    Friend MustInherit Class LeavingMessageHandler
 
         ''' <summary>
         ''' Creates a random response and relays that to the channel mentioned in.

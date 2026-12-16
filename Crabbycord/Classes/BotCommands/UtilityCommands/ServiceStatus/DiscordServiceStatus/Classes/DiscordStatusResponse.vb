@@ -39,12 +39,18 @@
         ''' <summary>
         ''' Gets or sets the time zone of the page.
         ''' </summary>
+        ''' <remarks>
+        ''' This property is populated via API deserialization but is currently preserved for future analytical features.
+        ''' </remarks>
+        <UsedImplicitly>
+        <JsonProperty("time_zone")>
         Public Property TimeZone As String
 
         ''' <summary>
         ''' Gets or sets the last updated date and time of the page.
         ''' </summary>
-        Public Property UpdatedAt As Date
+        <JsonProperty("updated_at")>
+        Public Property UpdatedAt As DateTime
     End Class
 
     ''' <summary>
@@ -62,4 +68,5 @@
         ''' </summary>
         Public Property Description As String
     End Class
+
 End Namespace

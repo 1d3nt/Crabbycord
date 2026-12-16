@@ -17,11 +17,6 @@
         Private Const ImageFlipTextPattern As String = "([0-9]+)(?: \$1([^\$2]+))?(?: \$2([\w+ '!?#]+))?$"
 
         ''' <summary>
-        ''' The image flip text regular expression instance.
-        ''' </summary>
-        Private Shared ReadOnly ImageFlipTextMatch As New Regex(ImageFlipTextPattern, RegexOptions.IgnoreCase Or RegexOptions.Compiled)
-
-        ''' <summary>
         ''' Represents the instance of spam protection for the ImageFlip API.
         ''' </summary>
         Private Shared WithEvents _spamProtection As SpamProtection
@@ -34,7 +29,11 @@
         ''' <returns>A task representing the asynchronous operation, with a result of the meme URL or an error message.</returns>
         Friend Shared Async Function RequestImage(commandContext As CommandContext, remainingText As String) As Task(Of String)
             Dim message As String
-            Dim match = ImageFlipTextMatch.Match(remainingText)
+            
+            ' Fetch the pre-compiled, cached instance from our registry singleton
+            Dim regexMatch = Instance.GetRegex(ImageFlipTextPattern, RegexOptions.IgnoreCase)
+            Dim match = regexMatch.Match(remainingText)
+            
             Dim id = match.Groups(1).Value
             Dim topText = match.Groups(2).Value
             Dim bottomText = match.Groups(3).Value
@@ -44,32 +43,29 @@
                 StartSpamProtection()
                 Dim apiKey = AppConfig.BotConfiguration.ImgflipApiKeyUnmaintained
                 Dim imageFlip As New ImageFlapApi(apiKey, id, If(String.IsNullOrEmpty(topText), " ", topText), If(String.IsNullOrEmpty(bottomText), " ", bottomText))
-                Dim results = Await imageFlip.TryCreateImage()
+                Dim results = Await imageFlip.TryCreateImage().ConfigureAwait(false)
                 message = If(String.IsNullOrEmpty(results.ErrorMessage), results.Data.Url, results.ErrorMessage)
             Else
                 message = validation
-                Await SimulateDelayedResponse()
+                Await SimulateDelayedResponse().ConfigureAwait(false)
             End If
 
             Return message
         End Function
 
         ''' <summary>
-        ''' Starts the spam protection mechanism.
+        ''' Starts the spam protection and automatically cleans itself up when finished.
         ''' </summary>
         Private Shared Sub StartSpamProtection()
             _spamProtection = New SpamProtection(1000)
-            _spamProtection.StartProtection()
-        End Sub
+            
+            AddHandler _spamProtection.TimeStamp, 
+                Sub(sender, e)
+                    _spamProtection?.Dispose()
+                    _spamProtection = Nothing
+                End Sub
 
-        ''' <summary>
-        ''' Handles the TimeStamp event of the spam protection mechanism.
-        ''' </summary>
-        ''' <param name="sender">The source of the event.</param>
-        ''' <param name="e">The event data.</param>
-        Private Shared Sub ConnectedTimeStamp(sender As Object, e As EventArgs) Handles _spamProtection.TimeStamp
-            _spamProtection.Dispose()
-            _spamProtection = Nothing
+            _spamProtection.StartProtection()
         End Sub
 
         ''' <summary>

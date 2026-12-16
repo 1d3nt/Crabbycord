@@ -1,4 +1,5 @@
-﻿Imports Google.Apis.YouTube.v3.Data
+﻿Imports Crabbycord.Classes.GoogleAPIs.YouTube.Classes
+Imports Google.Apis.YouTube.v3.Data
 
 Namespace Classes.GoogleAPIs.YouTube
 
@@ -45,43 +46,46 @@ Namespace Classes.GoogleAPIs.YouTube
         Private Const CommandPattern As String = "(-l )(.+)"
 
         ''' <summary>
-        ''' The command search list match instance.
-        ''' </summary>
-        Private Shared ReadOnly CommandMatch As New Regex(CommandPattern, RegexOptions.IgnoreCase Or RegexOptions.Compiled)
-
-        ''' <summary>
         ''' Search's YouTube for a video based on the specified query.
         ''' </summary>
-        ''' <param name="discordInteractionData">The Discord interaction data containing information about the member, channel, and message.</param>
-        Friend Shared Async Sub TrySearch(discordInteractionData As DiscordInteractionData)
-            Dim interactionData = discordInteractionData
-            Dim channel = interactionData.Channel
-            Dim message = interactionData.Message
+        ''' <param name="botInteractionContext">The Discord interaction data containing information about the member, channel, and message.</param>
+        Friend Shared Async Function TrySearchAsync(botInteractionContext As BotInteractionContext) As Task
+            Dim interactionContext = botInteractionContext
+            Dim channel = interactionContext.Channel
+            Dim message = interactionContext.Message
             Dim reply As String
             Dim response As SearchListResponse
 
-            reply = OnCoolDown()
+            reply = SpamControlUtils.GetCooldownMessage(_spamProtection)
 
             If reply Is Nothing Then
                 StartSpamProtection()
 
                 If message.Contains("-l") Then
-                    Dim query = CommandMatch.Match(message).Groups(2).Value
+                    Dim query = Instance.GetRegex(CommandPattern, RegexOptions.IgnoreCase).Match(message).Groups(2).Value
 
-                    response = Await New GoogleServices().SearchVideos(query)
-                    YouTubeResources = New List(Of Classes.YouTubeSearchResult)(PopulateResults(response))
+                    response = Await BotGoogleServices.Instance.SearchVideos(query).ConfigureAwait(False)
 
-                    reply = ReplyBuilder(query)
+                    If response?.Items IsNot Nothing AndAlso response.Items.Count > 0 Then
+                        YouTubeResources = New List(Of YouTubeSearchResult)(PopulateResults(response))
+                        reply = ReplyBuilder(query)
+                    Else
+                        reply = "No results found or an error occurred while searching YouTube."
+                    End If
                 Else
-                    response = Await New GoogleServices().SearchVideos(message)
-                    YouTubeResources = New List(Of Classes.YouTubeSearchResult)(PopulateResults(response))
+                    response = Await BotGoogleServices.Instance.SearchVideos(message).ConfigureAwait(False)
 
-                    reply = YouTubeResources(0).ResourceUrl
+                    If response?.Items IsNot Nothing AndAlso response.Items.Count > 0 Then
+                        YouTubeResources = New List(Of YouTubeSearchResult)(PopulateResults(response))
+                        reply = YouTubeResources(0).ResourceUrl
+                    Else
+                        reply = "No results found or an error occurred while searching YouTube."
+                    End If
                 End If
             End If
 
-            Await channel.SendMessageAsync(reply)
-        End Sub
+            Await channel.SendMessageAsync(reply).ConfigureAwait(False)
+        End Function
 
         ''' <summary>
         ''' Builds a message of video  results to be sent to the server.
@@ -95,19 +99,19 @@ Namespace Classes.GoogleAPIs.YouTube
         End Function
 
         ''' <summary>
-        ''' Assigns the returned YouTube data to <see cref="Classes.YouTubeSearchResult" />.
+        ''' Assigns the returned YouTube data to <see cref="YouTubeSearchResult" />.
         ''' </summary>
         ''' <param name="response">The YouTube service response.</param>
-        ''' <returns>A IEnumerable of <see cref="Classes.YouTubeSearchResult" /> </returns>
-        Private Shared Function PopulateResults(response As SearchListResponse) As IEnumerable(Of Classes.YouTubeSearchResult)
+        ''' <returns>A IEnumerable of <see cref="YouTubeSearchResult" /> </returns>
+        Private Shared Function PopulateResults(response As SearchListResponse) As IEnumerable(Of YouTubeSearchResult)
             Return (From line In response.Items
                     Let kind = line.Id.Kind
-                    Select New Classes.YouTubeSearchResult With {
-                        .Title = line.Snippet.Title,
-                        .ResourceId = KindMapping(kind)?.Invoke(line),
-                        .ResourceUrl = $"{YouTubePathParameter}{KindMapping(kind)?.Invoke(line)}",
-                        .Thumbnail = line.Snippet.Thumbnails.Default__.Url,
-                        .ResourceType = kind
+                    Select New YouTubeSearchResult With {
+                            .Title = line.Snippet.Title,
+                            .ResourceId = KindMapping(kind)?.Invoke(line),
+                            .ResourceUrl = $"{YouTubePathParameter}{KindMapping(kind)?.Invoke(line)}",
+                            .Thumbnail = line.Snippet.Thumbnails.Default__.Url,
+                            .ResourceType = kind
                         }).ToList()
         End Function
 
@@ -118,8 +122,7 @@ Namespace Classes.GoogleAPIs.YouTube
         ''' This method initializes and starts the spam protection mechanism, preventing excessive usage or spamming of the YouTube search functionality.
         ''' </remarks>
         Private Shared Sub StartSpamProtection()
-            _spamProtection = New SpamProtection(1000)
-            _spamProtection.StartProtection()
+            SpamControlUtils.InitializeSpamProtection(_spamProtection, 1000, AddressOf ConnectedTimeStamp)
         End Sub
 
         ''' <summary>
@@ -130,26 +133,12 @@ Namespace Classes.GoogleAPIs.YouTube
         ''' <remarks>
         ''' This method disposes of the spam protection instance when it is no longer needed, releasing any resources it holds.
         ''' </remarks>
-        Private Shared Sub ConnectedTimeStamp(sender As Object, e As EventArgs) Handles _spamProtection.TimeStamp
-            _spamProtection.Dispose()
-            _spamProtection = Nothing
-        End Sub
-
-        ''' <summary>
-        ''' Checks if the application is on cooldown to prevent spamming.
-        ''' </summary>
-        ''' <returns>A message indicating cooldown status.</returns>
-        ''' <remarks>
-        ''' This method checks whether a request has been made too soon after a previous request, and returns a message indicating if the application is on cooldown to prevent spamming.
-        ''' </remarks>
-        Private Shared Function OnCoolDown() As String
-            Dim message As String = Nothing
-
+        Private Shared Sub ConnectedTimeStamp(sender As Object, e As EventArgs)
             If _spamProtection IsNot Nothing Then
-                message = $"Stop trying to spam ya fucking bellend!"
+                RemoveHandler _spamProtection.TimeStamp, AddressOf ConnectedTimeStamp
+                _spamProtection.Dispose()
+                _spamProtection = Nothing
             End If
-
-            Return message
-        End Function
+        End Sub
     End Class
 End Namespace

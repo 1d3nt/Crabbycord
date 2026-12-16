@@ -1,25 +1,27 @@
 ﻿Namespace Classes.Utilities
 
     ''' <summary>
-    ''' Represents a utility class for generating weighted random numbers.
+    ''' Provides utility methods for calculating pseudo-random selections based on custom algorithmic logic.
     ''' </summary>
+    ''' <remarks>
+    ''' This class is not currently integrated into the active bot systems or core game pipelines but is preserved for future weighted roll implementations.
+    ''' </remarks>
+    <UsedImplicitly>
     Friend Class WeightedRandom
 
         ''' <summary>
-        ''' Represents a pseudo-random number generator, which is an algorithm that produces a sequence of numbers that meet certain statistical requirements for randomness.
+        ''' The pre-compiled regular expression pattern for matching target numbers 1 through 3.
         ''' </summary>
-        Private Shared ReadOnly Rng As New Random
+        Private Const TargetRangePattern As String = "^([1-3])$"
 
         ''' <summary>
-        ''' Generates a random integer within the range of 1 to 10 and checks if it is within the range of 1 to 3 using a regular expression.
+        ''' Evaluates a randomized array index to determine if it falls within a specific target boundary.
         ''' </summary>
-        ''' <remarks>
-        ''' The regular expression usage is intentionally designed to be less performant to slow the bot's calculations/response time down.
-        ''' </remarks>
-        ''' <returns>True if the generated number is between 1 and 3; otherwise, false.</returns>
-        Friend Shared Function IsNumberBetweenOneAndThree() As Boolean
-            Dim number = Enumerable.Range(1, 10).OrderBy(Function(r) Rng.NextDouble()).First()
-            Return New Regex("^([1-3])$").IsMatch(number.ToString())
+        ''' <returns>True if the randomly selected number matches the target regex criteria; otherwise, False.</returns>
+        <UsedImplicitly>
+        Friend Shared Function NumberInRange() As Boolean
+            Dim number = Enumerable.Range(1, 10).OrderBy(Function(r) Random.Shared.NextDouble()).ToArray().First()
+            Return Instance.GetRegex(TargetRangePattern, RegexOptions.None).IsMatch(number.ToString())
         End Function
     End Class
 End Namespace

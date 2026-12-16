@@ -1,8 +1,7 @@
-﻿Imports System.Net.Http
-Imports System.Threading.Tasks
+﻿Imports System.Threading.Tasks
+Imports System.Linq
 Imports System.Xml.Linq
 Imports DSharpPlus.Entities
-Imports System.Linq
 
 Namespace Classes.PlexApiHandler
 
@@ -12,14 +11,14 @@ Namespace Classes.PlexApiHandler
     Friend Class PlexService
 
         ''' <summary>
-        ''' The API key used for accessing the Plex API.
-        ''' </summary>
-        Private ReadOnly _apiKey As String
-
-        ''' <summary>
         ''' The server URL used to connect to the Plex server.
         ''' </summary>
         Private ReadOnly _serverUrl As String
+
+        ''' <summary>
+        ''' The API key used for accessing the Plex API.
+        ''' </summary>
+        Private ReadOnly _apiKey As String
 
         ''' <summary>
         ''' The keyword search used to query movie information.
@@ -27,14 +26,14 @@ Namespace Classes.PlexApiHandler
         Private ReadOnly _keywordSearch As String
 
         ''' <summary>
-        ''' Initializes a new instance of the PlexService class with the specified API key, server URL, and keyword search.
+        ''' Initializes a new instance of the PlexService class with the specified server URL, API key, and keyword search.
         ''' </summary>
-        ''' <param name="apiKey">The API key used for accessing the Plex API.</param>
         ''' <param name="serverUrl">The server URL used to connect to the Plex server.</param>
+        ''' <param name="apiKey">The API key used for accessing the Plex API.</param>
         ''' <param name="keywordSearch">The keyword search used to query media information.</param>
-        Friend Sub New(apiKey As String, serverUrl As String, keywordSearch As String)
-            _apiKey = apiKey
+        Friend Sub New(serverUrl As String, apiKey As String, keywordSearch As String)
             _serverUrl = serverUrl
+            _apiKey = apiKey
             _keywordSearch = keywordSearch
         End Sub
 
@@ -43,8 +42,16 @@ Namespace Classes.PlexApiHandler
         ''' </summary>
         ''' <returns>A task that represents the asynchronous operation. The task result contains a DiscordEmbedBuilder if found; otherwise, Nothing.</returns>
         Friend Async Function RetrieveMovieDataFromApi() As Task(Of DiscordEmbedBuilder)
-            Dim mediaElement = Await GetMediaElementFromPlex()
-            If mediaElement Is Nothing Then Return Nothing
+            Logger.WriteLogToConsole($"[PLEX-DEBUG] Starting search for: '{_keywordSearch}'")
+            
+            Dim mediaElement = Await GetMediaElementFromPlex().ConfigureAwait(False)
+            
+            If mediaElement Is Nothing Then 
+                Logger.WriteLogToConsole("[PLEX-DEBUG] Final result: No media element found.")
+                Return Nothing 
+            End If
+            
+            Logger.WriteLogToConsole("[PLEX-DEBUG] Match found. Building Discord Embed...")
             Return BuildDiscordEmbedFromPlexXml(mediaElement)
         End Function
 
@@ -54,8 +61,15 @@ Namespace Classes.PlexApiHandler
         ''' <returns>A task that represents the asynchronous operation. The task result contains an XElement if found; otherwise, Nothing.</returns>
         Private Async Function GetMediaElementFromPlex() As Task(Of XElement)
             Dim requestUrl = BuildPlexApiUrl()
-            Dim response = Await SendHttpRequest(requestUrl)
-            If response Is Nothing Then Return Nothing
+            Logger.WriteLogToConsole($"[PLEX-DEBUG] Full Request URL: {requestUrl}")
+            
+            Dim response = Await SendHttpRequest(requestUrl).ConfigureAwait(False)
+            
+            If response Is Nothing Then 
+                Logger.WriteLogToConsole("[PLEX-DEBUG] XML Response was null.")
+                Return Nothing 
+            End If
+            
             Return FindMatchingMediaElement(response)
         End Function
 
@@ -73,12 +87,23 @@ Namespace Classes.PlexApiHandler
         ''' <param name="url">The URL to send the request to.</param>
         ''' <returns>A task that represents the asynchronous operation. The task result contains the response content as an XDocument, or Nothing if the request fails.</returns>
         Private Shared Async Function SendHttpRequest(url As String) As Task(Of XDocument)
-            Using client As New HttpClient()
-                Dim response = Await client.GetAsync(url)
-                If Not response.IsSuccessStatusCode Then Return Nothing
-                Dim content = Await response.Content.ReadAsStringAsync()
-                Return XDocument.Parse(content)
-            End Using
+            Try
+                Using response = Await BotHttpClient.Instance.GetAsync(url).ConfigureAwait(False)
+                    Logger.WriteLogToConsole($"[PLEX-DEBUG] HTTP Status Code: {CInt(response.StatusCode)} ({response.StatusCode})")
+                    
+                    If Not response.IsSuccessStatusCode Then
+                        Return Nothing
+                    End If
+                    
+                    Dim content = Await response.Content.ReadAsStringAsync().ConfigureAwait(False)
+                    Logger.WriteLogToConsole($"[PLEX-DEBUG] XML content received. Length: {content.Length} characters.")
+                    
+                    Return XDocument.Parse(content)
+                End Using
+            Catch ex As Exception
+                Logger.WriteLogToConsole($"[PLEX-DEBUG] CRITICAL ERROR in SendHttpRequest: {ex.Message}")
+                Return Nothing
+            End Try
         End Function
 
         ''' <summary>
@@ -87,8 +112,13 @@ Namespace Classes.PlexApiHandler
         ''' <param name="doc">The XML document returned by the Plex API.</param>
         ''' <returns>An XElement representing the matching media element, or Nothing if no match is found.</returns>
         Private Function FindMatchingMediaElement(doc As XDocument) As XElement
-            Dim videoElements = doc.Descendants("Video").Where(Function(x) String.Equals(x.Attribute("title")?.Value, _keywordSearch, StringComparison.OrdinalIgnoreCase))
-            Dim directoryElements = doc.Descendants("Directory").Where(Function(x) x.Attribute("type")?.Value = "show" AndAlso String.Equals(x.Attribute("title")?.Value, _keywordSearch, StringComparison.OrdinalIgnoreCase))
+            ' Use ToList to avoid multiple enumeration and get accurate counts for debugging
+            Dim videoElements = doc.Descendants("Video").Where(Function(x) String.Equals(x.Attribute("title")?.Value, _keywordSearch, StringComparison.OrdinalIgnoreCase)).ToList()
+            Dim directoryElements = doc.Descendants("Directory").Where(Function(x) x.Attribute("type")?.Value = "show" AndAlso String.Equals(x.Attribute("title")?.Value, _keywordSearch, StringComparison.OrdinalIgnoreCase)).ToList()
+            
+            Logger.WriteLogToConsole($"[PLEX-DEBUG] Found {videoElements.Count} Video matches.")
+            Logger.WriteLogToConsole($"[PLEX-DEBUG] Found {directoryElements.Count} Directory (Show) matches.")
+            
             Dim allMatches = videoElements.Concat(directoryElements).ToList()
             Return If(allMatches.Count > 0, allMatches.First(), Nothing)
         End Function
@@ -100,6 +130,7 @@ Namespace Classes.PlexApiHandler
         ''' <returns>A DiscordEmbedBuilder populated with metadata from the Plex media element.</returns>
         Private Function BuildDiscordEmbedFromPlexXml(mediaElement As XElement) As DiscordEmbedBuilder
             Dim embed = New DiscordEmbedBuilder()
+            
             Dim title = mediaElement.Attribute("title")?.Value
             Dim year = mediaElement.Attribute("year")?.Value
             Dim summary = mediaElement.Attribute("summary")?.Value
@@ -108,11 +139,14 @@ Namespace Classes.PlexApiHandler
             Dim thumb = mediaElement.Attribute("thumb")?.Value
             Dim art = mediaElement.Attribute("art")?.Value
             Dim durationMs = mediaElement.Attribute("duration")?.Value
+            
             Dim durationMinutes As Integer = CalculateDurationInMinutes(durationMs)
+            
             AddTitleAndThumbnail(embed, title, year, thumb, art)
             AddDescriptionAndColor(embed, summary)
             AddBasicFields(embed, contentRating, durationMinutes, rating)
             AddGenresAndCast(embed, mediaElement)
+            
             Return embed
         End Function
 
@@ -122,7 +156,7 @@ Namespace Classes.PlexApiHandler
         ''' <param name="durationMs">The duration in milliseconds.</param>
         ''' <returns>The duration in minutes.</returns>
         Private Shared Function CalculateDurationInMinutes(durationMs As String) As Integer
-            Dim durationMinutes As Integer = 0
+            Dim durationMinutes = 0
             If Not String.IsNullOrWhiteSpace(durationMs) AndAlso Integer.TryParse(durationMs, durationMinutes) Then
                 durationMinutes \= 60000
             End If
@@ -139,6 +173,7 @@ Namespace Classes.PlexApiHandler
         ''' <param name="art">The art URL.</param>
         Private Sub AddTitleAndThumbnail(embed As DiscordEmbedBuilder, title As String, year As String, thumb As String, art As String)
             embed.WithTitle(If(String.IsNullOrWhiteSpace(title), "Unknown Title", If(String.IsNullOrWhiteSpace(year), title, $"{title} ({year})")))
+            
             If Not String.IsNullOrWhiteSpace(thumb) Then
                 embed.WithThumbnail($"{_serverUrl.TrimEnd("/"c)}{thumb}?X-Plex-Token={_apiKey}")
             ElseIf Not String.IsNullOrWhiteSpace(art) Then
@@ -155,7 +190,8 @@ Namespace Classes.PlexApiHandler
             If Not String.IsNullOrWhiteSpace(summary) Then
                 embed.WithDescription(summary)
             End If
-            embed.WithColor(GetDefaultDiscordColor())
+            ' Changed to Blurple to ensure it always works regardless of global helper existence
+            embed.WithColor(DiscordColor.Blurple)
         End Sub
 
         ''' <summary>
@@ -187,6 +223,7 @@ Namespace Classes.PlexApiHandler
             If genreElements.Count > 0 Then
                 embed.AddField("Genres", String.Join(", ", genreElements), False)
             End If
+            
             Dim roleElements = mediaElement.Elements("Role").Select(Function(r) r.Attribute("tag")?.Value).Where(Function(t) Not String.IsNullOrWhiteSpace(t)).ToList()
             If roleElements.Count > 0 Then
                 embed.AddField("Cast", String.Join(", ", roleElements), False)

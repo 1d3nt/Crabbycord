@@ -5,7 +5,7 @@ Namespace Classes.BotWatcher.Classes
     ''' <summary>
     ''' Timer class that raises an event at regular intervals, typically shorter than a minute.
     ''' </summary>
-    Public Class MinuteTimer
+    Public NotInheritable Class MinuteTimer
         Implements IDisposable
 
         ''' <summary>
@@ -82,7 +82,7 @@ Namespace Classes.BotWatcher.Classes
         ''' <remarks>
         ''' The event will be raised on the thread on which the current instance was created.
         ''' </remarks>
-        Protected Overridable Sub OnMinutesElapsed(e As EventArgs)
+        Private Sub OnMinutesElapsed(e As EventArgs)
             RaiseEvent MinuteElapsed(Me, e)
         End Sub
 
@@ -108,8 +108,6 @@ Namespace Classes.BotWatcher.Classes
 
                     _timer.Stop()
                     _timer.Dispose()
-
-                    GC.Collect()
                 End If
             End If
 
@@ -124,7 +122,6 @@ Namespace Classes.BotWatcher.Classes
         ''' </remarks>
         Public Sub Dispose() Implements IDisposable.Dispose
             Dispose(True)
-            GC.SuppressFinalize(Me)
         End Sub
     End Class
 End Namespace

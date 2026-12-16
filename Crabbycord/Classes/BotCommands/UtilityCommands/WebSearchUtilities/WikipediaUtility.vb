@@ -28,30 +28,35 @@
         ''' </summary>
         ''' <returns>A task representing the asynchronous operation that returns the search URL if successful.</returns>
         Friend Async Function RequestWikipediaSearch() As Task(Of String)
-            Return Await RequestWikipediaSearch(_mWikipediaSearchString)
+            Return Await RequestWikipediaSearch(_mWikipediaSearchString).ConfigureAwait(false)
         End Function
 
         ''' <summary>
-        ''' Searches Wikipedia with the specified query.
+        ''' Searches Wikipedia with the specified query and retrieves the URL of the search result.
         ''' </summary>
-        ''' <param name="query">The page search string.</param>
-        ''' <returns>The URL of the search result if successful; otherwise, an empty string.</returns>
+        ''' <param name="query">The search string used to query Wikipedia.</param>
+        ''' <returns>
+        ''' A <see cref="Task(Of String)"/> representing the asynchronous operation.
+        ''' The task result contains the URL of the search result if the request is successful; otherwise, an empty string.
+        ''' </returns>
+        ''' <remarks>
+        ''' This method constructs the request URI using the provided query and sends an HTTP GET request 
+        ''' using the <see cref="BotHttpClient"/> singleton instance. If the request is successful, the URL 
+        ''' of the search result is returned. Any exceptions are logged using the <see cref="ErrorUtils.HandleExceptionMessage"/> method.
+        ''' </remarks>
         Private Shared Async Function RequestWikipediaSearch(query As String) As Task(Of String)
             Dim responseMessage As String = String.Empty
+            Dim requestUri As String = String.Format(SearchPostData, Uri.EscapeDataString(query))
 
-            Using httpClient As New HttpClient()
-                Dim requestUri As String = String.Format(SearchPostData, query)
-
-                Try
-                    Dim httpResponse As HttpResponseMessage = Await httpClient.GetAsync(requestUri)
-
+            Try
+                Using httpResponse As HttpResponseMessage = Await BotHttpClient.Instance.GetAsync(requestUri).ConfigureAwait(False)
                     If httpResponse.IsSuccessStatusCode Then
                         responseMessage = httpResponse.RequestMessage.RequestUri.AbsoluteUri
                     End If
-                Catch ex As HttpRequestException
-                    ErrorUtils.HandleExceptionMessage("WikipediaSearch", "RequestWikipediaSearch", Nothing, "An error occurred while requesting Wikipedia search.", ex)
-                End Try
-            End Using
+                End Using
+            Catch ex As HttpRequestException
+                ErrorUtils.HandleExceptionMessage("WikipediaSearch", NameOf(RequestWikipediaSearch), Nothing, "An error occurred while requesting Wikipedia search.", ex)
+            End Try
 
             Return responseMessage
         End Function

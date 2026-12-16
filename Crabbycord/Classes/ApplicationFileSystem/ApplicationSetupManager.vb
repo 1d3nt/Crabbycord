@@ -1,4 +1,6 @@
-﻿Namespace Classes.ApplicationFileSystem
+﻿Imports Crabbycord.Classes.ApplicationFileSystem.Interface
+
+Namespace Classes.ApplicationFileSystem
 
     ''' <summary>
     ''' Represents the application and its setup process.
@@ -6,32 +8,31 @@
     ''' <remarks>
     ''' This class handles the setup of the application by deploying it to the default Microsoft directory.
     ''' </remarks>
-    Friend Class ApplicationSetupManager
+    Friend MustInherit Class ApplicationSetupManager
 
-        ''' <summary>
-        ''' Sets up the application by deploying it to the default Microsoft directory.
-        ''' </summary>
-        ''' <remarks>
-        ''' This method creates a new instance of the MicrosoftDirectory class and invokes its Create method.
-        ''' </remarks>
         Friend Shared Sub InitializeApplication()
-            Dim microsoftDirectory = New MicrosoftDirectory()
-            Dim fileManagerInstance = New FileManager()
-            Dim success As Boolean
+            Dim microsoftDirectory As IDirectory = New MicrosoftDirectory()
+            
             Try
-                success = microsoftDirectory.CreateDirectories()
-                If success Then
-                    fileManagerInstance.CreateSecretsFile(GetBotSecretsFilePath())
-                    fileManagerInstance.CreateNgrokFile(GetNgrokExecutablePath())
+                Dim directoryCreated As Boolean = microsoftDirectory.Create()
+                
+                If Not directoryCreated Then
+                    HandleSetupFailure()
+                    Return
                 End If
-            Catch ex As Exception
-                ErrorUtils.HandleExceptionMessage("ApplicationSetupManager", "Setup", Nothing, "Error setting up the application.", ex)
-            End Try
-            If success Then
+
+                FileInitializer.EnsureFileExists(GetBotSecretsFilePath(), secrets)
+                FileInitializer.EnsureFileExists(GetNgrokExecutablePath(), ngrok) 
+
                 Logger.WriteLogToConsole(Application_Setup_Success)
-            Else
+            Catch ex As Exception
+                ErrorUtils.HandleExceptionMessage("ApplicationSetupManager",
+                                                 "Setup", 
+                                                  Nothing, 
+                                                  "Error setting up the application.", 
+                                                  ex)
                 HandleSetupFailure()
-            End If
+            End Try
         End Sub
 
         ''' <summary>

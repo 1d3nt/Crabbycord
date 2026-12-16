@@ -7,7 +7,7 @@
     ''' This class provides a collection of messages that the bot can use to make 4:20 announcements. 
     ''' These messages are intended to add a humorous and engaging element to the bot's interactions with users.
     ''' </remarks>
-    Friend Class FourTwentyMessages
+    Friend MustInherit Class FourTwentyMessages
 
         ''' <summary>
         ''' Gets an array of messages for the 4:20 announcements.

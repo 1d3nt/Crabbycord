@@ -65,14 +65,14 @@ Namespace Classes.BotManagement
         Private Shared Async Function InitializeAndStartBotAsync() As Task
             InitializeConfiguration()
 
-            Dim secretsLoaded = Await BotSecretsValidator.HasLoadedBotSecrets()
+            Dim secretsLoaded = Await BotSecretsValidator.HasLoadedBotSecrets().ConfigureAwait(False)
             If Not secretsLoaded Then
                 HandleSecretsNotLoadedError()
                 Return
             End If
 
-            Await SetupServices()
-            Await StartBotAsync()
+            Await SetupServices().ConfigureAwait(False)
+            Await StartBotAsync().ConfigureAwait(False)
         End Function
 
 #Region " InitializeConfiguration "
@@ -122,16 +122,30 @@ Namespace Classes.BotManagement
 
 #Region " Services "
 
+        '''' <summary>
+        '''' Sets up the necessary services for the bot.
+        '''' </summary>
+        'Private Shared Async Function SetupServices() As Task
+        '    ProcessManager.DeployProcessesBasedOnBuildConfiguration()
+        '    InitializeUserCommands()
+        '    _subscriptionManager = New SubscriptionManager()
+        '    Await Task.Run(Async Function()
+        '                      Await _subscriptionManager.StartSubscriptionAsync()
+        '                   End Function).ConfigureAwait(False)
+        'End Function
+
         ''' <summary>
         ''' Sets up the necessary services for the bot.
         ''' </summary>
-        Private Shared Async Function SetupServices() As Task
+        Private Shared Function SetupServices() As Task
             ProcessManager.DeployProcessesBasedOnBuildConfiguration()
             InitializeUserCommands()
             _subscriptionManager = New SubscriptionManager()
-            Await Task.Run(Async Function()
-                              Await _subscriptionManager.StartSubscriptionAsync()
-                           End Function)
+
+            ' Call ignores the returned Task cleanly in VB.NET
+           Call Task.Run(AddressOf _subscriptionManager.StartSubscriptionAsync)
+          ' SAMMMY
+            Return Task.CompletedTask
         End Function
 
         ''' <summary>
@@ -146,7 +160,7 @@ Namespace Classes.BotManagement
         ''' </summary>
         Friend Shared Async Sub HandleUnsubscribeFromAllChannels(sender As Object, e As EventArgs)
             If _subscriptionManager IsNot Nothing Then
-                Await _subscriptionManager.UnsubscribeFromAllChannelsAsync()
+                Await _subscriptionManager.UnsubscribeFromAllChannelsAsync().ConfigureAwait(False)
             End If
         End Sub
 
@@ -157,11 +171,11 @@ Namespace Classes.BotManagement
         ''' <returns>A task representing the asynchronous operation.</returns>
         Friend Shared Async Function HandleUnsubscribeFromChannelAsync(channelId As String) As Task
             If _subscriptionManager IsNot Nothing Then
-                Await _subscriptionManager.UnsubscribeFromChannelAsync(channelId)
+                Await _subscriptionManager.UnsubscribeFromChannelAsync(channelId).ConfigureAwait(False)
             Else
                 Dim channel = GetDefaultTextChannel()
                 Dim messageToSend As String = $"{StandardTimeFormat} Subscription manager is not initialized. Cannot unsubscribe from channel with ID: {channelId}"
-                Await MessageSender.SendMessageToChannelAsync("BotInitializer", channel, messageToSend)
+                Await MessageSender.SendMessageToChannelAsync("BotInitializer", channel, messageToSend).ConfigureAwait(False)
             End If
         End Function
 
@@ -181,7 +195,7 @@ Namespace Classes.BotManagement
         ''' Starts the bot.
         ''' </summary>
         Private Shared Async Function StartBotAsync() As Task
-            Await InitiateAndStartBot()
+            Await InitiateAndStartBot().ConfigureAwait(False)
         End Function
 
         ''' <summary>
@@ -189,19 +203,20 @@ Namespace Classes.BotManagement
         ''' </summary>
         Private Shared Async Function InitiateAndStartBot() As Task
             BotInstance.InitiateBot()
-            Await BotInstance.StartAsync()
+            Await BotInstance.StartAsync().ConfigureAwait(False)
             Const indefiniteDelay As Integer = -1
-            Await Task.Delay(indefiniteDelay)
+            Await Task.Delay(indefiniteDelay).ConfigureAwait(False)
         End Function
 
         ''' <summary>
         ''' Handles the error when bot secrets are not loaded.
         ''' </summary>
         Private Shared Sub HandleSecretsNotLoadedError()
-            Console.WriteLine(MainModule_InitializeAndStartBotAsync_)
-            Console.WriteLine(MainModule_InitializeAndStartBotAsync_Go_on__check_it_manuall)
-            Console.WriteLine(MainModule_InitializeAndStartBotAsync_Press_any_key_to_quit_)
-            Console.ReadKey()
+            Logger.WriteErrorToConsole(MainModule_InitializeAndStartBotAsync_)
+            Logger.WriteLogToConsole(MainModule_InitializeAndStartBotAsync_Go_on__check_it_manuall)
+            Logger.WriteLogToConsole(MainModule_InitializeAndStartBotAsync_Press_any_key_to_quit_)
+
+            Logger.ReadConsoleLine()
 
             Environment.Exit(ErrorCode)
         End Sub

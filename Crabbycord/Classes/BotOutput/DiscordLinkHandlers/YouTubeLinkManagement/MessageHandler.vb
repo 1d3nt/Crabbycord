@@ -1,7 +1,7 @@
 ﻿Imports Google.Apis.YouTube.v3.Data
-Imports Crabbycord.Classes.GoogleAPIs.YouTube
 Imports Crabbycord.Classes.BotResponses.Messages
 Imports Crabbycord.Classes.BotOutput.YouTubeTracking
+Imports Crabbycord.Classes.GoogleAPIs.YouTube.Classes
 Imports Crabbycord.Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement.Classes
 
 Namespace Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement
@@ -45,7 +45,7 @@ Namespace Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement
         ''' <returns>A Task representing the asynchronous operation.</returns>
         Friend Async Function HandleOwnerRepostAsync(member As DiscordMember, record As YouTubeLinkRecord) As Task
             Dim ownerMessage = GenerateOwnerRepostMessage(member, record)
-            Await MessageSender.SendMessageToChannelAsync("MessageHandler", _discordChannel, ownerMessage)
+            Await MessageSender.SendMessageToChannelAsync("MessageHandler", _discordChannel, ownerMessage).ConfigureAwait(false)
         End Function
 
         ''' <summary>
@@ -55,8 +55,9 @@ Namespace Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement
         ''' <param name="record">The record that was found to already exist in the database.</param>
         ''' <returns>A Task representing the asynchronous operation.</returns>
         Friend Async Function HandleNonOwnerRepostAsync(member As DiscordMember, record As YouTubeLinkRecord) As Task
-            Dim nonOwnerMessage = Await GenerateNonOwnerRepostMessageAsync(member, record)
-            Await MessageSender.SendMessageToChannelAsync("MessageHandler", _discordChannel, nonOwnerMessage)
+            ' Added ConfigureAwait(false) to both async steps here
+            Dim nonOwnerMessage = Await GenerateNonOwnerRepostMessageAsync(member, record).ConfigureAwait(false)
+            Await MessageSender.SendMessageToChannelAsync("MessageHandler", _discordChannel, nonOwnerMessage).ConfigureAwait(false)
         End Function
 
         ''' <summary>
@@ -67,7 +68,7 @@ Namespace Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement
         ''' <returns>A string indicating the upload time of the video.</returns>
         <SuppressMessage("CodeQuality", "CA1822:Mark members as static", Justification:="Not marking this method as static to preserve flexibility for future instance-level interactions.")>
         Friend Async Function GenerateUploadTimeMessageAsync(videoId As String, discordMember As DiscordMember) As Task(Of String)
-            Dim videoInfo As Video = Await GetVideoDetailsAsync(videoId, discordMember)
+            Dim videoInfo As Video = Await GetVideoDetailsAsync(videoId, discordMember).ConfigureAwait(false)
             If videoInfo Is Nothing OrElse Not videoInfo.Snippet.PublishedAtDateTimeOffset.HasValue Then
                 Dim fakeException As New Exception("videoInfo is nothing")
                 Return ReportError("GenerateUploadTimeMessageAsync", fakeException, discordMember.Username, "videoInfo is nothing or PublishedAtDateTimeOffset has no value", videoId)
@@ -83,9 +84,9 @@ Namespace Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement
         ''' <param name="discordMember">The Discord member who requested the video check.</param>
         ''' <returns>The video details.</returns>
         Private Async Function GetVideoDetailsAsync(videoId As String, discordMember As DiscordMember) As Task(Of Video)
-            Dim googleServices = New GoogleServices()
             Try
-                Return Await googleServices.GetVideoDetails(videoId)
+                ' Swapped to the singleton instance inline with ConfigureAwait(False)
+                Return Await BotGoogleServices.Instance.GetVideoDetailsAsync(videoId).ConfigureAwait(False)
             Catch ex As Exception
                 ReportError("GenerateUploadTimeMessageAsync", ex, discordMember.Username, "Exception was thrown attempting GetVideoDetails()", videoId)
                 Return Nothing
@@ -158,16 +159,19 @@ Namespace Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement
         ''' Generates a message indicating the repost count of a Discord member.
         ''' </summary>
         ''' <param name="member">The Discord member whose repost count is to be retrieved.</param>
-        ''' <returns>A string message indicating the repost count of the member.</returns>
+        ''' <returns>
+        ''' A <see cref="Task(Of String)"/> representing the asynchronous operation,
+        ''' containing the formatted message indicating the repost count of the member.
+        ''' </returns>
         Private Shared Async Function GenerateRepostCountMessageAsync(member As DiscordMember) As Task(Of String)
             Dim username = member.Username
             Dim message As String = GenerateFirstRepostMessage(member)
 
             Using youTubeRepostedCount As New YouTubeRepostCountHandler(username)
-                If Await IsUserExistsInDatabase(youTubeRepostedCount) Then
-                    message = GenerateRepostCountMessage(member, Await GetRepostCount(youTubeRepostedCount))
+                If Await IsUserExistsInDatabase(youTubeRepostedCount).ConfigureAwait(false) Then
+                    message = GenerateRepostCountMessage(member, Await GetRepostCount(youTubeRepostedCount).ConfigureAwait(false))
                 End If
-                Await UpdateRepostCount(youTubeRepostedCount)
+                Await UpdateRepostCount(youTubeRepostedCount).ConfigureAwait(false)
             End Using
 
             Return message
@@ -188,7 +192,7 @@ Namespace Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement
         ''' <param name="youTubeRepostedCount">The handler for YouTube repost count.</param>
         ''' <returns>A boolean indicating whether the user exists in the database.</returns>
         Private Shared Async Function IsUserExistsInDatabase(youTubeRepostedCount As YouTubeRepostCountHandler) As Task(Of Boolean)
-            Return Await youTubeRepostedCount.IsUserExistsAsync()
+            Return Await youTubeRepostedCount.IsUserExistsAsync().ConfigureAwait(false)
         End Function
 
         ''' <summary>
@@ -197,7 +201,7 @@ Namespace Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement
         ''' <param name="YouTubeRepostedCount">The handler for YouTube repost count.</param>
         ''' <returns>An integer representing the repost count of the user.</returns>
         Private Shared Async Function GetRepostCount(youTubeRepostedCount As YouTubeRepostCountHandler) As Task(Of Integer)
-            Return Await youTubeRepostedCount.GetRepostCountAsync()
+            Return Await youTubeRepostedCount.GetRepostCountAsync().ConfigureAwait(false)
         End Function
 
         ''' <summary>
@@ -217,7 +221,7 @@ Namespace Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement
         ''' <param name="YouTubeRepostedCount">The handler for YouTube repost count.</param>
         ''' <returns>A task representing the asynchronous operation.</returns>
         Private Shared Async Function UpdateRepostCount(youTubeRepostedCount As YouTubeRepostCountHandler) As Task
-            Await youTubeRepostedCount.InsertOrUpdateRepostCountAsync()
+            Await youTubeRepostedCount.InsertOrUpdateRepostCountAsync().ConfigureAwait(false)
         End Function
 
         ''' <summary>
@@ -243,7 +247,7 @@ Namespace Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement
         ''' The content is also hidden in a region to maintain a clean and organized codebase.
         ''' </remarks>
         Private Shared Async Function GenerateNonOwnerRepostMessageAsync(member As DiscordMember, record As YouTubeLinkRecord) As Task(Of String)
-            Dim repostFeedbackMessage = Await GenerateRepostCountMessageAsync(member)
+            Dim repostFeedbackMessage = Await GenerateRepostCountMessageAsync(member).ConfigureAwait(false)
             Dim originalPostMessage As String = If(Not String.IsNullOrEmpty(record.PreviousDiscordMessageUrl), $"Check out their original post here: {MessageLinkUrl}{record.PreviousDiscordMessageUrl}. ", "Original post link not available.")
             Return $"This video was originally posted by **{record.Username}**. {originalPostMessage}{repostFeedbackMessage} and since you're not the original poster, it might be a good idea to make room for fresh content by deleting your repost!"
         End Function

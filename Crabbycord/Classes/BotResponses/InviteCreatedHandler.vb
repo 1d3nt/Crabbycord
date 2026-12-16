@@ -9,7 +9,7 @@
     ''' generate a message for invite creation, and send the message to the Discord channel. 
     ''' It is crucial for managing the bot's interactions with users in the Discord server.
     ''' </remarks>
-    Friend Class InviteCreatedHandler
+    Friend MustInherit Class InviteCreatedHandler
 
         ''' <summary>
         ''' Responds to the creation of a Discord invite.

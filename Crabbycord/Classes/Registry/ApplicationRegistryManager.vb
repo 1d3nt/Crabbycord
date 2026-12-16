@@ -26,6 +26,7 @@ Namespace Classes.Registry
             Get
                 Return If(_hive, New MicrosoftRegistryHive())
             End Get
+            <UsedImplicitly>
             Set
                 _hive = Value
             End Set

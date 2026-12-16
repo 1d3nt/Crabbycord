@@ -3,7 +3,7 @@
     ''' <summary>
     ''' Responsible for checking member and channel conditions.
     ''' </summary>
-    Friend Class Validator
+    Friend MustInherit Class Validator
 
         Private Const SquatJuiceChannelIdentification As Long = 337325630356062210
 

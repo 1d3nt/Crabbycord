@@ -7,6 +7,8 @@ Namespace Classes.MovieInformation
     ''' </summary>
     Friend Class OmdbApiHandler
 
+#Region " Constants "
+
         ''' <summary>
         ''' Represents the maximum number of characters allowed in the plot section of a Discord embed.
         ''' </summary>
@@ -51,11 +53,7 @@ Namespace Classes.MovieInformation
         ''' Regular expression pattern for parsing movie title, optional year, and additional flags from the search query.
         ''' </summary>
         Private Const MoviePattern As String = "(?:-([ya]{1,2})\s*(\d{4})?)?\s*(.+)"
-
-        ''' <summary>
-        ''' Regular expression object for matching and extracting movie title and optional year.
-        ''' </summary>
-        Private Shared ReadOnly MovieMatch As New Regex(MoviePattern)
+#End Region ' Constants
 
         ''' <summary>
         ''' Initializes a new instance of the PlexService class.
@@ -74,23 +72,46 @@ Namespace Classes.MovieInformation
         ''' <summary>
         ''' Asynchronously requests and retrieves movie data from the Open Movie Database (OMDB) API.
         ''' </summary>
-        ''' <returns>A task that represents the asynchronous operation. The task result contains a DiscordEmbedBuilder object representing movie information.</returns>
+        ''' <returns>
+        ''' A <see cref="Task(Of DiscordEmbedBuilder)"/> representing the asynchronous operation.
+        ''' The task result contains a <see cref="DiscordEmbedBuilder"/> object representing movie information.
+        ''' If the OMDB API request fails or no data is returned, an error embed is returned instead.
+        ''' </returns>
+        ''' <remarks>
+        ''' This method constructs the API request URL and sends an HTTP GET request using the <see cref="BotHttpClient"/> singleton instance.
+        ''' Errors are handled by creating error embeds using the <see cref="CreateErrorEmbed"/> method.
+        ''' </remarks>
         Friend Async Function RetrieveMovieDataFromApi() As Task(Of DiscordEmbedBuilder)
             Dim omdbApiUrl = BuildOmdbApiUrl()
             If String.IsNullOrEmpty(omdbApiUrl) Then
                 Return CreateErrorEmbed("OMDB API URL is null or empty.")
             End If
-            Dim omdbDataManager = New HttpClientManager(omdbApiUrl)
-            Dim searchData As String = Await omdbDataManager.GetAsync()
+
+            Dim searchData As String
+
+            Try
+                Using response = Await BotHttpClient.Instance.GetAsync(omdbApiUrl).ConfigureAwait(False)
+                    If Not response.IsSuccessStatusCode Then
+                        Return CreateErrorEmbed($"OMDB API request failed with status code: {response.StatusCode}")
+                    End If
+
+                    searchData = Await response.Content.ReadAsStringAsync().ConfigureAwait(False)
+                End Using
+            Catch ex As Exception
+                Return CreateErrorEmbed($"OMDB API communication error: {ex.Message}")
+            End Try
+            
             If String.IsNullOrEmpty(searchData) Then
                 Return CreateErrorEmbed("No data returned from OMDB API.")
             End If
+
             If IsMovieNotFound(searchData) Then
                 Return Nothing
             End If
+
             Dim parsedMovieData = JsonConvert.DeserializeObject(Of MovieData)(searchData)
-            Dim includeAllDetails = MovieMatch.Match(_keywordSearch).Groups(1).Value.Contains("a"c)
-            Return Await BuildDiscordEmbed(parsedMovieData, includeAllDetails)
+            Dim includeAllDetails = Instance.GetRegex(MoviePattern, RegexOptions.None).Match(_keywordSearch).Groups(1).Value.Contains("a"c)
+            Return Await BuildDiscordEmbed(parsedMovieData, includeAllDetails).ConfigureAwait(False)
         End Function
 
         ''' <summary>
@@ -101,7 +122,7 @@ Namespace Classes.MovieInformation
         ''' <returns>A Task(Of DiscordEmbedBuilder) object configured with movie details, or Nothing if movieData is Nothing or invalid.</returns>
         Private Async Function BuildDiscordEmbed(movieData As MovieData, includeAllDetails As Boolean) As Task(Of DiscordEmbedBuilder)
             If movieData Is Nothing Then Return Nothing
-            Dim embedBuilder = Await DiscordEmbedBuilder(movieData) ' Await the asynchronous method
+            Dim embedBuilder = Await DiscordEmbedBuilder(movieData).ConfigureAwait(False)
             AddBasicMovieDetailsToEmbed(embedBuilder, movieData)
             If includeAllDetails Then
                 AddAdditionalMovieDetailsToEmbed(embedBuilder, movieData)
@@ -163,13 +184,28 @@ Namespace Classes.MovieInformation
 
         ''' <summary>
         ''' Truncates the plot description if it exceeds the maximum allowed characters.
+        ''' Safely truncates descriptions without math boundary overflows using char arrays.
         ''' </summary>
         ''' <param name="plot">The plot description.</param>
-        ''' <returns>A truncated plot description if the original plot exceeds the maximum allowed characters, otherwise returns the original plot.</returns>
+        ''' <returns>
+        ''' A truncated plot description if the original plot exceeds the maximum allowed characters; 
+        ''' otherwise, returns the original plot.
+        ''' </returns>
         Private Shared Function TruncatePlot(plot As String) As String
-            Dim subtract = plot.Length - MaxPlotCharacters
-            Return plot.Substring(0, plot.Length - subtract - 1)
+            If String.IsNullOrEmpty(plot) Then
+                Return String.Empty
+            End If
+
+            If plot.Length <= MaxPlotCharacters Then
+                Return plot
+            End If
+
+            Dim buffer(MaxPlotCharacters - 4) As Char
+            plot.CopyTo(0, buffer, 0, MaxPlotCharacters - 3)
+
+            Return New String(buffer) & "..."
         End Function
+
 
         ''' <summary>
         ''' Builds the OMDB API URL based on the keyword search, including the year if specified.
@@ -181,7 +217,7 @@ Namespace Classes.MovieInformation
         ''' </remarks>
         Private Function BuildOmdbApiUrl() As String
             Dim url As String = Nothing
-            Dim match = MovieMatch.Match(_keywordSearch)
+            Dim match = Instance.GetRegex(MoviePattern, RegexOptions.None).Match(_keywordSearch)
 
             If match.Success Then
                 Dim year = match.Groups(2).Value
@@ -211,7 +247,7 @@ Namespace Classes.MovieInformation
                 Return Nothing
             End If
             Dim poster As String = If(movieData.Poster = "N/A", Nothing, movieData.Poster)
-            Dim isOnPlex As Boolean = Await CheckIfMovieIsOnPlex(movieData.Title)
+            Dim isOnPlex As Boolean = Await CheckIfMovieIsOnPlex(movieData.Title).ConfigureAwait(False)
             Dim embed As New DiscordEmbedBuilder() With {
                     .Color = GetDefaultDiscordColor(),
                     .Title = If(String.IsNullOrEmpty(movieData.Title), "Unknown Title", $"{movieData.Title} ({movieData.Year})"),
@@ -229,7 +265,7 @@ Namespace Classes.MovieInformation
         ''' <param name="movieTitle">The title of the movie to check.</param>
         ''' <returns>A task representing the asynchronous operation. The task result is True if the movie exists on Plex; otherwise, False.</returns>
         Private Async Function CheckIfMovieIsOnPlex(movieTitle As String) As Task(Of Boolean)
-            Return Await FilmExistsAsync(_serverUrl, _plexApiKey, movieTitle)
+            Return Await FilmExistsAsync(_serverUrl, _plexApiKey, movieTitle).ConfigureAwait(False)
         End Function
 
         ''' <summary>
@@ -240,7 +276,7 @@ Namespace Classes.MovieInformation
         ''' <param name="filmTitle">The title of the film or show to search for.</param>
         ''' <returns>Returns True if the film or show is found in the Plex library; otherwise, False.</returns>
         Private Shared Async Function FilmExistsAsync(baseUrl As String, token As String, filmTitle As String) As Task(Of Boolean)
-            Dim responseContent As String = Await SendPlexSearchRequest(baseUrl, token, filmTitle)
+            Dim responseContent As String = Await SendPlexSearchRequest(baseUrl, token, filmTitle).ConfigureAwait(False)
             If String.IsNullOrEmpty(responseContent) Then
                 Return False
             End If
@@ -259,14 +295,19 @@ Namespace Classes.MovieInformation
         ''' <param name="filmTitle">The title of the film or show to search for.</param>
         ''' <returns>The response content as a string, or Nothing if the request fails.</returns>
         Private Shared Async Function SendPlexSearchRequest(baseUrl As String, token As String, filmTitle As String) As Task(Of String)
-            Using client As New HttpClient()
-                Dim requestUrl As String = $"{baseUrl.TrimEnd("/"c)}/search?query={Uri.EscapeDataString(filmTitle)}&X-Plex-Token={token}"
-                Dim response As HttpResponseMessage = Await client.GetAsync(requestUrl)
+            Dim requestUrl As String = $"{baseUrl.TrimEnd("/"c)}/search?query={Uri.EscapeDataString(filmTitle)}&X-Plex-Token={token}"
+
+            Try
+                Dim response As HttpResponseMessage = Await BotHttpClient.Instance.GetAsync(requestUrl).ConfigureAwait(False)
+
                 If Not response.IsSuccessStatusCode Then
                     Return Nothing
                 End If
-                Return Await response.Content.ReadAsStringAsync()
-            End Using
+
+                Return Await response.Content.ReadAsStringAsync().ConfigureAwait(False)
+            Catch ex As Exception
+                Return Nothing
+            End Try
         End Function
 
         ''' <summary>

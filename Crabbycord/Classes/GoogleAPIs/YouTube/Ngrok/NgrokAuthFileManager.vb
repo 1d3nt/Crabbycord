@@ -12,6 +12,7 @@
     ''' directly via the command line. This class is provided for historical context but is not required 
     ''' for current Ngrok setup procedures.
     ''' </remarks>
+    <UsedImplicitly>
     Friend Class NgrokAuthFileManager
 
         ''' <summary>
@@ -64,6 +65,7 @@
             End Try
         End Function
 
+        ' ReSharper disable once UnusedMember.Global
         ''' <summary>
         ''' Wrapper for creating the Ngrok authentication file asynchronously.
         ''' </summary>

@@ -6,7 +6,7 @@
     ''' <remarks>
     ''' This class provides predefined messages related to hearts and emotions.
     ''' </remarks>
-    Friend Class HeartMessages
+    Friend MustInherit Class HeartMessages
 
         ''' <summary>
         ''' An array of heart responses.

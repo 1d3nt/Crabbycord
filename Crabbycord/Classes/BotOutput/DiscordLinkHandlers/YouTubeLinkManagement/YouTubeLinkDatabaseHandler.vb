@@ -19,9 +19,9 @@ Namespace Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement
         Private Shared ReadOnly ConnectionString As String = $"Data Source={GetDatabaseYouTubeLinksPath};Version=3;"
 
         ''' <summary>
-        ''' The <see cref="DiscordInteractionData"/> instance used by this class.
+        ''' The <see cref="BotInteractionContext"/> instance used by this class.
         ''' </summary>
-        Private ReadOnly _interactionData As DiscordInteractionData
+        Private ReadOnly _interactionData As BotInteractionContext
 
         ''' <summary>
         ''' The <see cref="YouTubeLinkRecord"/> instance used by this class.
@@ -37,8 +37,8 @@ Namespace Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement
         ''' Initializes a new instance of the <see cref="YouTubeLinkDatabaseHandler"/> class.
         ''' </summary>
         ''' <param name="youtubeLinkRecord">An instance of the <see cref="YouTubeLinkRecord"/> class.</param>
-        ''' <param name="interactionData">An instance of <see cref="DiscordInteractionData"/> containing the member, channel, and message involved in the interaction.</param>
-        Public Sub New(youTubeLinkRecord As YouTubeLinkRecord, interactionData As DiscordInteractionData)
+        ''' <param name="interactionData">An instance of <see cref="BotInteractionContext"/> containing the member, channel, and message involved in the interaction.</param>
+        Public Sub New(youTubeLinkRecord As YouTubeLinkRecord, interactionData As BotInteractionContext)
             _youTubeLinkRecord = youTubeLinkRecord
             _interactionData = interactionData
             _messageHandler = New MessageHandler(_interactionData.Channel)
@@ -69,7 +69,7 @@ Namespace Classes.BotOutput.DiscordLinkHandlers.YouTubeLinkManagement
         ''' <remarks>
         ''' This method ensures that the YouTube URL is always inserted into the database, regardless of whether a response 
         ''' message is sent to the channel. The logic may feel flawed because the second condition 
-        ''' (<see cref="String.Contains"/>) is evaluated even when <c>uploadTimeMessage</c> is empty. However, this is intentional, 
+        ''' (<c>String.Contains</c>) is evaluated even when <c>uploadTimeMessage</c> is empty. However, this is intentional,
         ''' as the database insertion must occur in all cases. 
         ''' 
         ''' To improve clarity:

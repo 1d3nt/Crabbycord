@@ -6,6 +6,10 @@ Namespace Classes.BotOutput
     ''' <summary>
     ''' The <see cref="LotteryMute"/> class handles the lottery system, which grants timeout powers.
     ''' </summary>
+    ''' <remarks>
+    ''' This class is not currently integrated into the active bot runtime commands but is preserved for future automated server event implementation layers.
+    ''' </remarks>
+    <UsedImplicitly>
     Friend Class LotteryMute
 
         ''' <summary>
@@ -13,11 +17,13 @@ Namespace Classes.BotOutput
         ''' </summary>
         Private Const InteractionDuration As Integer = 1 ' In minutes
 
+        ' ReSharper disable once UnusedMember.Local
         ''' <summary>
         ''' Stores the timer instance for the lottery.
         ''' </summary>
         Private Shared _lotteryTimer As Timer
 
+        ' ReSharper disable once UnusedMember.Global
         ''' <summary>
         ''' Checks if anyone has been assigned the @TimeoutTyrant role.
         ''' </summary>
@@ -38,10 +44,10 @@ Namespace Classes.BotOutput
                 Await SendMessageAsync(channel, "MGuild is not initialized.")
             End If
 
-            Dim timeoutTyrantRoleId As ULong = 1345841230671515829
+            Const timeoutTyrantRoleId As ULong = 1345841230671515829
             Dim timeoutTyrantUsers = members.Where(Function(member) member.Roles.Any(Function(role) role.Id = timeoutTyrantRoleId)).ToList()
 
-            If timeoutTyrantUsers.Any() Then
+            If timeoutTyrantUsers.Count <> 0 Then
                 Await HandleTimeoutTyrantRoleAssigned(timeoutTyrantUsers)
             Else
                 Await StartLotterySystem()
@@ -130,7 +136,7 @@ Namespace Classes.BotOutput
 
         ''' <summary>
         ''' Handles the case where a user has been assigned the @TimeoutTyrant role.
-        ''' Currently does nothing for now, but can be implemented later.
+        ''' Currently, does nothing for now, but can be implemented later.
         ''' </summary>
         ''' <param name="users">A list of users who have the @TimeoutTyrant role.</param>
         Private Shared Async Function HandleTimeoutTyrantRoleAssigned(users As List(Of DiscordMember)) As Task

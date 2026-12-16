@@ -96,13 +96,19 @@ Namespace Classes.BotWatcher
         End Function
 
         ''' <summary>
-        ''' Starts a new process with the specified path.
+        ''' Starts a new process with the specified path, ensuring the working directory is set correctly.
         ''' </summary>
         ''' <param name="processPath">The path of the process executable.</param>
         ''' <returns>True if the process was successfully started, otherwise False.</returns>
         Private Shared Function StartNewProcess(processPath As String) As Boolean
             Try
-                Dim processStartInfo As New ProcessStartInfo(processPath) With {.Arguments = "--startwatcher"}
+                Dim directoryPath = Path.GetDirectoryName(processPath)
+                Dim processStartInfo As New ProcessStartInfo(processPath) With {
+                            .Arguments = "--startwatcher",
+                            .WorkingDirectory = directoryPath,
+                            .UseShellExecute = True
+                        }
+                
                 Process.Start(processStartInfo)
                 Return True
             Catch ex As Exception

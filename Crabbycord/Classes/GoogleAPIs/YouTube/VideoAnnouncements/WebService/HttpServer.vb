@@ -9,7 +9,7 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.WebService
     ''' This class listens for HTTP requests, processes subscription verification, and handles other types of requests.
     ''' It raises events when a subscription is verified or a request is received.
     ''' </remarks>
-    Public Class HttpServer
+    Public NotInheritable Class HttpServer
         Implements IDisposable
 
         ''' <summary>
@@ -56,7 +56,7 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.WebService
         ''' </summary>
         ''' <param name="verifyToken">The verification token provided by the subscription request.</param>
         ''' <param name="leaseSeconds">The lease duration in seconds provided by the subscription request.</param>
-        Protected Overridable Sub OnSubscriptionVerified(verifyToken As String, leaseSeconds As Integer)
+        Private Sub OnSubscriptionVerified(verifyToken As String, leaseSeconds As Integer)
             RaiseEvent SubscriptionVerified(Me, New SubscriptionEventArgs(verifyToken, leaseSeconds))
         End Sub
 
@@ -64,7 +64,7 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.WebService
         ''' Raises the <see cref="Request"/> event.
         ''' </summary>
         ''' <param name="body">The body of the HTTP request.</param>
-        Protected Overridable Sub OnRequest(body As String)
+        Private Sub OnRequest(body As String)
             RaiseEvent Request(Me, New RequestEventArgs(body))
         End Sub
 
@@ -101,14 +101,28 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.WebService
         ''' Listens to incoming HTTP requests.
         ''' </summary>
         Private Sub ListenToRequests()
-            _listener.Start()
-            While _listener.IsListening
-                Try
-                    HandleRequest()
-                Catch ex As HttpListenerException
-                    ErrorUtils.HandleExceptionMessage("HttpServer", "ListenToRequests", Nothing, _listener.IsListening.ToString(), ex)
-                End Try
-            End While
+            Try
+                _listener.Start()
+                While _listener.IsListening
+                    Try
+                        HandleRequest()
+                    Catch ex As HttpListenerException
+                        Logger.WriteErrorToConsole("HttpListener active session failure", ex)
+                        Exit While 
+                    Catch ex As Exception
+                        Logger.WriteErrorToConsole("Unexpected request handling failure", ex)
+                    End Try
+                End While
+            Catch ex As HttpListenerException
+                Logger.WriteErrorToConsole("Failed to start HttpListener", ex)
+            Catch ex As Exception
+                Logger.WriteErrorToConsole("Unexpected HttpListener startup failure", ex)
+            Finally
+                If _listener IsNot Nothing AndAlso _listener.IsListening Then
+                    _listener.Stop()
+                    _listener.Close()
+                End If
+            End Try
         End Sub
 
         ''' <summary>
@@ -209,7 +223,6 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.WebService
         ''' </summary>
         Public Sub Dispose() Implements IDisposable.Dispose
             Dispose(True)
-            GC.SuppressFinalize(Me)
         End Sub
 
         ''' <summary>

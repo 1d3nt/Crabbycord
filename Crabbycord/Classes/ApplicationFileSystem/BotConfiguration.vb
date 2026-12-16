@@ -3,6 +3,7 @@
     ''' <summary>
     ''' Classes within this namespace handle application data, encompassing bot configuration details such as Discord server settings and API keys.
     ''' </summary>
+    <UsedImplicitly>
     Public Class BotConfiguration
 
         ''' <summary>
@@ -84,6 +85,18 @@
         Public Property PlexApiKey As String
 
         ''' <summary>
+        ''' Gets or sets the Tautulli base URL used to connect to the Tautulli instance.
+        ''' </summary>
+        ''' <value>The Tautulli base URL as a string.</value>
+        Public Property TautulliBaseUrlBaseUrl As String
+
+        ''' <summary>
+        ''' Gets or sets the Tautulli API key used for authenticating requests to the Tautulli instance.
+        ''' </summary>
+        ''' <value>The Tautulli API key as a string.</value>
+        Public Property TautulliApiKey As String
+
+        ''' <summary>
         ''' Gets or sets the Custom Search Engine ID (CX) that identifies the Programmable Search Engine to use.
         ''' </summary>
         ''' <value>
@@ -99,6 +112,30 @@
         ''' The Google Custom Search API key as a string.
         ''' </value>
         Public Property GoogleCustomSearchApiKey As String
+
+        ''' <summary>
+        ''' Gets or sets the Gemini API key used for authenticating 
+        ''' requests to Google's Gemini models via the Google GenAI SDK.
+        ''' </summary>
+        ''' <value>
+        ''' The Gemini API key as a string.
+        ''' </value>
+        Public Property GeminiApiKey As String
+
+        ''' <summary>
+        ''' Gets or sets the base URL used for Seerr API requests.
+        ''' </summary>
+        ''' <value>The Seerr API base URL, including /api/v1.</value>
+        Public Property SeerrBaseUrl As String
+
+        ''' <summary>
+        ''' Gets or sets the Seerr API key used for authenticating
+        ''' requests to the Seerr API.
+        ''' </summary>
+        ''' <value>
+        ''' The Seerr API key as a string.
+        ''' </value>
+        Public Property SeerrApiKey As String
 
         ''' <summary>
         ''' Gets or sets the dictionary of weather poster URLs.
@@ -121,49 +158,53 @@
                    Not String.IsNullOrEmpty(ImgFlipApiKeyUnmaintained) AndAlso
                    Not String.IsNullOrEmpty(TwitchClientId) AndAlso
                    Not String.IsNullOrEmpty(TwitchApiKey) AndAlso
-                   Not String.IsNullOrEmpty(GoogleCustomSearchEngineId) AndAlso
-                   Not String.IsNullOrEmpty(GoogleCustomSearchApiKey) AndAlso
                    Not String.IsNullOrEmpty(PlexServerBaseUrl) AndAlso
                    Not String.IsNullOrEmpty(PlexApiKey) AndAlso
+                   Not String.IsNullOrEmpty(TautulliBaseUrlBaseUrl) AndAlso
+                   Not String.IsNullOrEmpty(TautulliApiKey) AndAlso
+                   Not String.IsNullOrEmpty(GoogleCustomSearchEngineId) AndAlso
+                   Not String.IsNullOrEmpty(GoogleCustomSearchApiKey) AndAlso
+                   Not String.IsNullOrEmpty(GeminiApiKey) AndAlso
+                   Not String.IsNullOrEmpty(SeerrBaseUrl) AndAlso
+                   Not String.IsNullOrEmpty(SeerrApiKey) AndAlso
                    WeatherPosters IsNot Nothing AndAlso WeatherPosters.Count > 0
         End Function
-
-
     End Class
 
-        ''' <summary>
-        ''' Represents the Discord configuration object.
-        ''' </summary>
-        Public Class DiscordConfig
-
-            ''' <summary>
-            ''' Gets or sets the dictionary of server configurations.
-            ''' </summary>
-            ''' <value>The server configurations.</value>
-            Public Property Servers As Dictionary(Of String, BotConfig)
-        End Class
+    ''' <summary>
+    ''' Represents the Discord configuration object.
+    ''' </summary>
+    <UsedImplicitly>
+    Public Class DiscordConfig
 
         ''' <summary>
-        ''' Represents the configuration for a bot.
+        ''' Gets or sets the dictionary of server configurations.
         ''' </summary>
-        Public Class BotConfig
+        ''' <value>The server configurations.</value>
+        Public Property Servers As Dictionary(Of String, BotConfig)
+    End Class
 
-            ''' <summary>
-            ''' Gets or sets the bot's token.
-            ''' </summary>
-            ''' <value>The bot's token.</value>
-            <JsonProperty("token")>
-            <SuppressMessage("Maintainability", "CA1507:Use nameof to express symbol names",
-                                          Justification:="Using nameof breaks compatibility with JSON keys which are all lowercase in this context.")>
-            Public Property Token As String
+    ''' <summary>
+    ''' Represents the configuration for a bot.
+    ''' </summary>
+    Public Class BotConfig
 
-            ''' <summary>
-            ''' Gets or sets the bot's command prefix.
-            ''' </summary>
-            ''' <value>The bot's command prefix.</value>
-            <JsonProperty("prefix")>
-            <SuppressMessage("Maintainability", "CA1507:Use nameof to express symbol names",
-                                          Justification:="Using nameof breaks compatibility with JSON keys which are all lowercase in this context.")>
-            Public Property Prefix As String
-        End Class
+        ''' <summary>
+        ''' Gets or sets the bot's token.
+        ''' </summary>
+        ''' <value>The bot's token.</value>
+        <JsonProperty("token")>
+        <SuppressMessage("Maintainability", "CA1507:Use nameof to express symbol names",
+                                      Justification:="Using nameof breaks compatibility with JSON keys which are all lowercase in this context.")>
+        Public Property Token As String
+
+        ''' <summary>
+        ''' Gets or sets the bot's command prefix.
+        ''' </summary>
+        ''' <value>The bot's command prefix.</value>
+        <JsonProperty("prefix")>
+        <SuppressMessage("Maintainability", "CA1507:Use nameof to express symbol names",
+                                      Justification:="Using nameof breaks compatibility with JSON keys which are all lowercase in this context.")>
+        Public Property Prefix As String
+    End Class
 End Namespace

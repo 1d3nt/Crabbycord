@@ -3,7 +3,7 @@
     ''' <summary>
     ''' Responsible for formatting dates and topics.
     ''' </summary>
-    Friend Class TopicFormatter
+    Friend MustInherit Class TopicFormatter
 
         ''' <summary>
         ''' Gets the current date and formats it to a specific format and culture.

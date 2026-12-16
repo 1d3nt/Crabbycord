@@ -6,7 +6,7 @@
     ''' <remarks>
     ''' This class provides predefined messages expressing rage or frustration.
     ''' </remarks>
-    Friend Class RageMessages
+    Friend MustInherit Class RageMessages
 
         ''' <summary>
         ''' An array of bot disconnecting responses.

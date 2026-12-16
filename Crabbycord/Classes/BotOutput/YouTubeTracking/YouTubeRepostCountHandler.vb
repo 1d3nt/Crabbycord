@@ -50,7 +50,7 @@
             Try
                 Return Await ExecuteUserExistenceQueryAsync(_username)
             Catch ex As Exception
-                Console.WriteLine($"Error checking existence for user {_username}: {ex.Message}")
+                Logger.WriteErrorToConsole($"User existence check failure: {_username}", ex)
                 Return False
             End Try
         End Function
@@ -75,7 +75,7 @@
                 End Using
             End If
 
-            Return false
+            Return False
         End Function
 
         ''' <summary>
@@ -85,7 +85,7 @@
         Friend Async Function InsertOrUpdateRepostCountAsync() As Task
             Dim success As Boolean = Await CheckDatabaseExistenceAsync()
 
-            If  success Then
+            If success Then
                 Try
                     Using connection As New SQLiteConnection(ConnectionString)
                         Await connection.OpenAsync()
@@ -100,7 +100,7 @@
                         Await connection.CloseAsync()
                     End Using
                 Catch ex As Exception
-                    Console.WriteLine($"Error updating repost count for user {_username}: {ex.Message}")
+                    Logger.WriteErrorToConsole($"Repost count update failure: {_username}", ex)
                 End Try
             End If
         End Function
@@ -160,7 +160,7 @@
             Try
                 Return Await ExecuteRepostCountQueryAsync(_username)
             Catch ex As Exception
-                Console.WriteLine($"Error retrieving repost count for user {_username}: {ex.Message}")
+                Logger.WriteErrorToConsole($"Repost count retrieval failure: {_username}", ex)
                 Return 0
             End Try
         End Function
@@ -237,6 +237,7 @@
         End Function
 
 #Region " IDisposable "
+
         ''' <summary>
         ''' Releases all resources used by the object.
         ''' </summary>
@@ -246,8 +247,8 @@
         Private Sub Dispose(disposing As Boolean)
             If Not _isDisposed Then
                 If disposing Then
-                    GC.Collect()
-                    GC.WaitForPendingFinalizers()
+                    ' Managed resources can be cleaned up here if needed.
+                    ' SQLite connections/commands are already safely closed via their "Using" blocks.
                 End If
             End If
 
@@ -263,7 +264,7 @@
         Public Sub Dispose() Implements IDisposable.Dispose
             Dispose(True)
         End Sub
-    End Class
 #End Region ' IDisposable
 
+    End Class
 End Namespace

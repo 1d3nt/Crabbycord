@@ -6,7 +6,7 @@ Namespace Classes.ProcessManagement
     ''' <summary>
     ''' Manages the deployment and monitoring of processes like CrabbyWatcher and NgrokRunner.
     ''' </summary>
-    Friend Class ProcessManager
+    Friend MustInherit Class ProcessManager
 
         ''' <summary>
         ''' The instance of the CrabbyWatcher class.
@@ -29,6 +29,20 @@ Namespace Classes.ProcessManagement
 #End If
         End Sub
 
+        '<UsedImplicitly, SuppressMessage("CodeQuality", "IDE0051:Remove unused private members", Justification:="Method is used in release builds only")>
+        'Private Shared Async Sub DeployApplicationWatcher()
+        '    Await Task.Run(Sub()
+        '                       Try
+        '                           If _crabbyWatcher Is Nothing Then
+        '                               _crabbyWatcher = New CrabbyWatcher()
+        '                           End If
+        '                           _crabbyWatcher.MonitorCrabbyBot()
+        '                       Catch ex As Exception
+        '                           Logger.WriteLogToConsole($"Error deploying application watcher: {ex.Message}")
+        '                       End Try
+        '                   End Sub)
+        'End Sub
+
         ''' <summary>
         ''' Deploys the application watcher and monitors the CrabbyBot process asynchronously.
         ''' </summary>
@@ -39,18 +53,32 @@ Namespace Classes.ProcessManagement
         ''' were used to ensure the suppression works as intended. The SuppressMessage attribute is still included for clarity and readability.
         ''' </remarks>
         <UsedImplicitly, SuppressMessage("CodeQuality", "IDE0051:Remove unused private members", Justification:="Method is used in release builds only")>
-        Private Shared Async Sub DeployApplicationWatcher()
-            Await Task.Run(Sub()
-                               Try
-                                   If _crabbyWatcher Is Nothing Then
-                                       _crabbyWatcher = New CrabbyWatcher()
-                                   End If
-                                   _crabbyWatcher.MonitorCrabbyBot()
-                               Catch ex As Exception
-                                   Logger.WriteLogToConsole($"Error deploying application watcher: {ex.Message}")
-                               End Try
-                           End Sub)
+        Private Shared Sub DeployApplicationWatcher()
+            Call Task.Run(Sub()
+                              Try
+                                  If _crabbyWatcher Is Nothing Then
+                                      _crabbyWatcher = New CrabbyWatcher()
+                                  End If
+                                  _crabbyWatcher.MonitorCrabbyBot()
+                              Catch ex As Exception
+                                  Logger.WriteLogToConsole($"Error deploying application watcher: {ex.Message}")
+                              End Try
+                          End Sub)
         End Sub
+
+        '<UsedImplicitly, SuppressMessage("CodeQuality", "IDE0051:Remove unused private members", Justification:="Method is used in release builds only")>
+        'Private Shared Async Sub DeployNgrokAndWatcher()
+        '    Await Task.Run(Sub()
+        '                       Try
+        '                           If _ngrokRunner Is Nothing Then
+        '                               _ngrokRunner = New NgrokRunner()
+        '                           End If
+        '                           _ngrokRunner.StartAndMonitorNgrok()
+        '                       Catch ex As Exception
+        '                           Logger.WriteLogToConsole($"Error deploying Ngrok: {ex.Message}")
+        '                       End Try
+        '                   End Sub)
+        'End Sub
 
         ''' <summary>
         ''' Deploys the Ngrok process and monitors its status asynchronously.
@@ -62,17 +90,17 @@ Namespace Classes.ProcessManagement
         ''' were used to ensure the suppression works as intended. The SuppressMessage attribute is still included for clarity and readability.
         ''' </remarks>
         <UsedImplicitly, SuppressMessage("CodeQuality", "IDE0051:Remove unused private members", Justification:="Method is used in release builds only")>
-        Private Shared Async Sub DeployNgrokAndWatcher()
-            Await Task.Run(Sub()
-                               Try
-                                   If _ngrokRunner Is Nothing Then
-                                       _ngrokRunner = New NgrokRunner()
-                                   End If
-                                   _ngrokRunner.StartAndMonitorNgrok()
-                               Catch ex As Exception
-                                   Logger.WriteLogToConsole($"Error deploying Ngrok: {ex.Message}")
-                               End Try
-                           End Sub)
+            Private Shared Sub DeployNgrokAndWatcher()
+            Call Task.Run(Sub()
+                Try
+                    If _ngrokRunner Is Nothing Then
+                        _ngrokRunner = New NgrokRunner()
+                    End If
+                    _ngrokRunner.StartAndMonitorNgrok()
+                Catch ex As Exception
+                    Logger.WriteLogToConsole($"Error deploying Ngrok: {ex.Message}")
+                End Try
+            End Sub)
         End Sub
 
         ''' <summary>

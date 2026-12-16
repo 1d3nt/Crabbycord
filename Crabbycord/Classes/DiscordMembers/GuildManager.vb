@@ -5,7 +5,7 @@ Namespace Classes.DiscordMembers
     ''' <summary>
     ''' Manages guild members and creates a file containing member information.
     ''' </summary>
-    Friend Class GuildManager
+    Friend MustInherit Class GuildManager
 
         ''' <summary>
         ''' Creates a file containing guild members' information for the specified guild ID.

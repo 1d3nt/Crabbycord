@@ -9,7 +9,7 @@
     ''' and send the message to the Discord channel. 
     ''' It is crucial for managing the bot's interactions with users in the Discord server.
     ''' </remarks>
-    Friend Class RageMentionHandler
+    Friend MustInherit Class RageMentionHandler
 
         ''' <summary>
         ''' Creates a random response and relays that to the channel mentioned in.

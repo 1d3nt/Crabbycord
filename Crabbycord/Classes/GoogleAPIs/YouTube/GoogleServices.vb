@@ -29,7 +29,7 @@ Namespace Classes.GoogleAPIs.YouTube
         Friend Function InitializeService() As YouTubeService Implements IGoogleServices.InitializeService
             Return New YouTubeService(New BaseClientService.Initializer() With {
                 .ApiKey = AppConfig.BotConfiguration.GoogleApiKey,
-                .ApplicationName = BotName
+                .ApplicationName = BotNameValue
             })
         End Function
 
@@ -63,7 +63,7 @@ Namespace Classes.GoogleAPIs.YouTube
                 request.Q = query
                 request.MaxResults = MaxResults
 
-                Return Await request.ExecuteAsync()
+                Return Await request.ExecuteAsync().ConfigureAwait(false)
             Catch ex As HttpRequestException
                 LogError("A network error occurred while executing search query: " & query, "SearchVideos", ex)
             Catch ex As Exception
@@ -90,25 +90,45 @@ Namespace Classes.GoogleAPIs.YouTube
         ''' <exception cref="Exception">
         ''' Thrown if any other error occurs during the execution of the request.
         ''' </exception>
-        Friend Async Function GetVideoDetails(videoId As String) As Task(Of Video)
+        Friend Async Function GetVideoDetailsAsync(videoId As String) As Task(Of Video)
             Const videoParts = "snippet,contentDetails"
 
             Dim service As YouTubeService
             Dim request As VideosResource.ListRequest
             Dim response As VideoListResponse
-            Try
-                service = InitializeService()
-                request = service.Videos.List(videoParts)
-                request.Id = videoId
-                response = Await request.ExecuteAsync()
-                If response?.Items?.Count > 0 Then
-                    Return response.Items(0)
+
+            Dim attempts = 0
+            Const maxAttempts = 3
+            Const delayMs = 1000
+            Dim success = False
+            Dim needsDelay As Boolean
+
+            While attempts < maxAttempts AndAlso Not success
+                attempts += CInt(1)
+                needsDelay = False
+
+                Try
+                    service = InitializeService()
+                    request = service.Videos.List(videoParts)
+                    request.Id = videoId
+                    response = Await request.ExecuteAsync().ConfigureAwait(false)
+                    If response?.Items?.Count > 0 Then
+                        Return response.Items(0)
+                    End If
+                    success = True
+                Catch ex As HttpRequestException
+                    LogError("An error occurred while retrieving details for video ID: " & videoId, "GetVideoDetails", ex)
+                    needsDelay = True
+                Catch ex As Exception
+                    LogError("An unexpected error occurred while retrieving details for video ID: " & videoId, "GetVideoDetails", ex)
+                    needsDelay = True
+                End Try
+
+                If needsDelay AndAlso attempts < maxAttempts Then
+                    Await Task.Delay(delayMs * attempts).ConfigureAwait(false)
                 End If
-            Catch ex As HttpRequestException
-                LogError("An error occurred while retrieving details for video ID: " & videoId, "GetVideoDetails", ex)
-            Catch ex As Exception
-                LogError("An unexpected error occurred while retrieving details for video ID: " & videoId, "GetVideoDetails", ex)
-            End Try
+            End While
+
             Return Nothing
         End Function
 

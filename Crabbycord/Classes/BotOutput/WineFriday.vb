@@ -5,7 +5,7 @@ Namespace Classes.BotOutput
     ''' <summary>
     ''' The <see cref="WineFriday"/> class represents a timer-based mechanism for sending weekly wine-themed announcements every Friday at 5 PM.
     ''' </summary>
-    Friend Class WineFriday
+    Friend MustInherit Class WineFriday
 
         ''' <summary>
         ''' Represents the hour at which the wine announcement is scheduled.

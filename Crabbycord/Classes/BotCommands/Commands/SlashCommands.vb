@@ -1,5 +1,5 @@
-﻿Imports Crabbycord.Classes.BotCommands.UtilityCommands.DiscordChannelTopics
-Imports Crabbycord.Classes.ChatGpt
+﻿Imports Crabbycord.Classes.Ai.ChatGpt
+Imports Crabbycord.Classes.BotCommands.UtilityCommands.DiscordChannelTopics
 Imports DSharpPlus.CommandsNext.Attributes
 
 Namespace Classes.BotCommands.Commands
@@ -30,9 +30,7 @@ Namespace Classes.BotCommands.Commands
         Public Async Function ChatCompletionCreateRequest(interactionContext As InteractionContext, <[Option]("question", "Specifies the user's question for ChatGPT.")> question As String) As Task
             If Not interactionContext.IsBotBlackList() Then
                 Dim chatGptInteractionHandler = New ChatGptInteractionHandler(interactionContext)
-                ChatGPTInteractionHandler.DisplaySlashInteractionResponse(question)
-
-                Await Task.CompletedTask
+                Await chatGptInteractionHandler.DisplaySlashInteractionResponse(question)
             End If
         End Function
 
@@ -48,9 +46,7 @@ Namespace Classes.BotCommands.Commands
         Public Async Function ImageCompletionCreateRequest(interactionContext As InteractionContext, <[Option]("prompt", "Specifies the prompt for generating the image.")> prompt As String) As Task
             If interactionContext.IsBotCreatorOrGuildOwner() OrElse interactionContext.IsLimitedPowerMember() Then
                 Dim chatGptInteractionHandler = New ChatGptInteractionHandler(interactionContext)
-                chatGPTInteractionHandler.DisplaySlashImageInteractionResponse(prompt)
-
-                Await Task.CompletedTask
+                Await chatGptInteractionHandler.DisplaySlashImageInteractionResponse(prompt)
             End If
         End Function
 

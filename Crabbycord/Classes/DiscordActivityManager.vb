@@ -62,12 +62,12 @@ Namespace Classes
         Private Function ValidateActivityAndUpdateStatus() As Boolean
             If String.IsNullOrEmpty(_activityDetails) Then
 #Disable Warning LocalizableElement
-                Console.WriteLine("Warning: Activity details are empty. Skipping activity update.")
+                Logger.WriteLogToConsole("Warning: Activity details are empty. Skipping activity update.")
 
                 Return False
             End If
             If _discordClient Is Nothing Then
-                Console.WriteLine("Warning: Discord client is not initialized. Skipping activity update.")
+                Logger.WriteLogToConsole("Warning: Discord client is not initialized. Skipping activity update.")
 #Enable Warning LocalizableElement
                 Return False
             End If

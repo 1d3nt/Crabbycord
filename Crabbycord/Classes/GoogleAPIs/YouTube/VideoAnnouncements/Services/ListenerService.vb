@@ -30,11 +30,6 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
         Private _httpServer As HttpServer
 
         ''' <summary>
-        ''' The PubSub client used to manage subscriptions with the YouTube PubSub service.
-        ''' </summary>
-        Private _pubSubClient As PubSubClient
-
-        ''' <summary>
         ''' The timer used for periodically checking subscription expiration.
         ''' </summary>
         Private _timer As Timer
@@ -147,7 +142,6 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
         ''' </summary>
         Private Sub InitializeListener()
             InitializeHttpServer()
-            InitializePubSubClient()
             InitializeTimer()
         End Sub
 
@@ -158,13 +152,6 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
             _httpServer = New HttpServer(_host, _port)
             AddHandler _httpServer.SubscriptionVerified, AddressOf OnSubscriptionVerified
             AddHandler _httpServer.Request, AddressOf OnRequest
-        End Sub
-
-        ''' <summary>
-        ''' Initializes the PubSub client.
-        ''' </summary>
-        Private Sub InitializePubSubClient()
-            _pubSubClient = New PubSubClient()
         End Sub
 
         ''' <summary>
@@ -187,7 +174,7 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
             _httpServer.Start()
 
             For Each subscription In _subscriptions
-                Await SubscribeAsync(subscription)
+                Await SubscribeAsync(subscription).ConfigureAwait(false)
             Next
         End Function
 
@@ -227,7 +214,7 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
 
             _subscriptions.Add(subscription)
 
-            Await SubscribeAsync(subscription)
+            Await SubscribeAsync(subscription).ConfigureAwait(False)
         End Function
 
         ''' <summary>
@@ -242,11 +229,15 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
         ''' </remarks>
         Private Async Function SubscribeAsync(subscription As ListenerSubscription) As Task
             If _httpServer.IsRunning Then
-                Dim result = Await _pubSubClient.SubscribeAsync(subscription.ChannelId, subscription.VerifyToken, _callbackUrl)
+                Try
+                    Dim result = Await pubSubClient.SubscribeAsync(subscription.ChannelId, subscription.VerifyToken, _callbackUrl).ConfigureAwait(False)
 
-                If Not result Then
-                    Throw New Exception($"Unable to subscribe to '{subscription.ChannelId}' channel")
-                End If
+                    If Not result Then
+                        Logger.WriteErrorToConsole($"Unable to subscribe to '{subscription.ChannelId}' channel.", Nothing)
+                    End If
+                Catch ex As Exception
+                    Logger.WriteErrorToConsole($"Failed PubSubHubbub subscription attempt for '{subscription.ChannelId}'.", ex)
+                End Try
             End If
         End Function
 
@@ -269,7 +260,7 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
             _subscriptions.Remove(subscription)
 
             If _httpServer.IsRunning Then
-                Await _pubSubClient.UnsubscribeAsync(channelId, subscription.VerifyToken, _callbackUrl)
+                Await pubSubClient.UnsubscribeAsync(channelId, subscription.VerifyToken, _callbackUrl).ConfigureAwait(false)
             End If
 
             SaveUpdatedSession()
@@ -354,7 +345,7 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
                     ProcessVideo(subscription, video)
                 End If
             Catch ex As Exception
-                Console.WriteLine($"Why is this happening now ..... {ex.Message}")
+                Logger.WriteErrorToConsole("An unexpected error occurred while processing the video request.", ex)
             End Try
         End Sub
 
@@ -404,9 +395,13 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
                 Exit Sub
             End If
 
-            For Each subscription In From subscription1 In _subscriptions Where subscription1.ExpiresAt.HasValue Where (subscription1.ExpiresAt.Value - Date.UtcNow).TotalMinutes < 60
-                Await SubscribeAsync(subscription)
-            Next
+            Try
+                For Each subscription In From subscription1 In _subscriptions Where subscription1.ExpiresAt.HasValue Where (subscription1.ExpiresAt.Value - Date.UtcNow).TotalMinutes < 60
+                    Await SubscribeAsync(subscription).ConfigureAwait(False)
+                Next
+            Catch ex As Exception
+                Logger.WriteErrorToConsole("An error occurred during subscription renewal check.", ex)
+            End Try
         End Sub
 
 #Region " IDisposable "

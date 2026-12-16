@@ -29,11 +29,6 @@ Namespace Classes.TwitchApi
         Private Const RequestBodyTemplate As String = "fields name, summary, rating, genres.name, genres.slug, platforms.name, platforms.slug, first_release_date, cover.url, storyline, total_rating_count, websites.url, screenshots.url, involved_companies.company.name, age_ratings.rating, multiplayer_modes.*, game_modes.*, themes.*; where name ~ ""{0}""; limit 1;"
 
         ''' <summary>
-        ''' The HTTP client used for making requests.
-        ''' </summary>
-        Private ReadOnly _httpClient As New HttpClient()
-
-        ''' <summary>
         ''' Initializes a new instance of the <see cref="TwitchService"/> class.
         ''' </summary>
         ''' <param name="clientId">The client ID for the Twitch application.</param>
@@ -64,7 +59,6 @@ Namespace Classes.TwitchApi
             Return Nothing
         End Function
 
-
         ''' <summary>
         ''' Builds a Discord embed representation for displaying game information.
         ''' </summary>
@@ -80,12 +74,12 @@ Namespace Classes.TwitchApi
                               String.Empty)
 
             Dim embedBuilder = New DiscordEmbedBuilder With {
-                    .Color = GetDefaultDiscordColor(),
-                    .Title = If(String.IsNullOrEmpty(game.Name), "Unknown Title", game.Name),
-                    .Thumbnail = New DiscordEmbedBuilder.EmbedThumbnail() With {.Url = coverUrl},
-                    .Footer = New DiscordEmbedBuilder.EmbedFooter() With {
-                    .Text = $"Rating: {game.Rating} | Game ID: {game.Id}"
-                    }
+                            .Color = GetDefaultDiscordColor(),
+                            .Title = If(String.IsNullOrEmpty(game.Name), "Unknown Title", game.Name),
+                            .Thumbnail = New DiscordEmbedBuilder.EmbedThumbnail() With {.Url = coverUrl},
+                            .Footer = New DiscordEmbedBuilder.EmbedFooter() With {
+                            .Text = $"Rating: {game.Rating} | Game ID: {game.Id}"
+                        }
                     }
 
             AddGameDetailsToEmbed(embedBuilder, game)
@@ -97,7 +91,7 @@ Namespace Classes.TwitchApi
         ''' </summary>
         ''' <param name="embedBuilder">The DiscordEmbedBuilder to add details to.</param>
         ''' <param name="game">The game object containing details.</param>
-        Private shared Sub AddGameDetailsToEmbed(embedBuilder As DiscordEmbedBuilder, game As Game)
+        Private Shared Sub AddGameDetailsToEmbed(embedBuilder As DiscordEmbedBuilder, game As Game)
             If game.Genres IsNot Nothing AndAlso game.Genres.Count > 0 Then
                 Dim genres = String.Join(Environment.NewLine, game.Genres.Select(Function(g) g.Name))
                 DiscordEmbedHelper.AddFieldToEmbed(embedBuilder, "Genres:", genres)
@@ -118,7 +112,6 @@ Namespace Classes.TwitchApi
             End If
         End Sub
 
-
         ''' <summary>
         ''' Retrieves game details from the Twitch API.
         ''' </summary>
@@ -127,16 +120,20 @@ Namespace Classes.TwitchApi
         ''' <returns>A task that represents the asynchronous operation. The task result contains a list of <see cref="Game"/> objects.</returns>
         Private Async Function GetGameDetailsAsync(gameName As String, apiKey As String) As Task(Of List(Of Game))
             Dim requestBody As String = String.Format(RequestBodyTemplate, gameName)
-            Dim requestMessage = New HttpRequestMessage(HttpMethod.Post, RequestUri)
-            requestMessage.Headers.Add("Client-ID", _clientId)
-            requestMessage.Headers.Authorization = New AuthenticationHeaderValue("Bearer", apiKey)
-            requestMessage.Content = New StringContent(requestBody)
-            requestMessage.Content.Headers.ContentType = New MediaTypeHeaderValue("application/json")
-            Dim response = Await _httpClient.SendAsync(requestMessage)
-            response.EnsureSuccessStatusCode()
-            Dim responseBody = Await response.Content.ReadAsStringAsync()
-            Dim gameData = JsonConvert.DeserializeObject(Of List(Of Game))(responseBody)
-            Return gameData
+            
+            Using requestMessage = New HttpRequestMessage(HttpMethod.Post, RequestUri)
+                requestMessage.Headers.Add("Client-ID", _clientId)
+                requestMessage.Headers.Authorization = New AuthenticationHeaderValue("Bearer", apiKey)
+                requestMessage.Content = New StringContent(requestBody)
+                requestMessage.Content.Headers.ContentType = New MediaTypeHeaderValue("application/json")
+                
+                Using response = Await BotHttpClient.Instance.SendAsync(requestMessage).ConfigureAwait(False)
+                    response.EnsureSuccessStatusCode()
+                    Dim responseBody = Await response.Content.ReadAsStringAsync().ConfigureAwait(False)
+                    Dim gameData = JsonConvert.DeserializeObject(Of List(Of Game))(responseBody)
+                    Return gameData
+                End Using
+            End Using
         End Function
 
         ''' <summary>

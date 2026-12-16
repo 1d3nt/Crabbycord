@@ -3,7 +3,7 @@
     ''' <summary>
     ''' Utility class for XML operations.
     ''' </summary>
-    Friend NotInheritable Class XmlUtilities
+    Friend MustInherit Class XmlUtilities
 
         ''' <summary>
         ''' The namespace URI for XML elements related to YouTube data.

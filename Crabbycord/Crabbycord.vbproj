@@ -1,6 +1,6 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net9.0-windows7.0</TargetFramework>
+    <TargetFramework>net10.0-windows7.0</TargetFramework>
     <OutputType>Exe</OutputType>
     <StartupObject>Sub Main</StartupObject>
     <MyType>Console</MyType>
@@ -10,13 +10,15 @@
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
     <DocumentationFile>Crabbycord.xml</DocumentationFile>
- <NoWarn>$(NoWarn);1591;42312</NoWarn>
+    <NoWarn>
+    </NoWarn>
     <WarningsAsErrors>41999,42016,42017,42018,42019,42020,42021,42022,42032,42036</WarningsAsErrors>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
     <DefineDebug>false</DefineDebug>
     <DocumentationFile>Crabbycord.xml</DocumentationFile>
- <NoWarn>$(NoWarn);1591;42312</NoWarn>
+    <NoWarn>
+    </NoWarn>
     <WarningsAsErrors>41999,42016,42017,42018,42019,42020,42021,42022,42032,42036</WarningsAsErrors>
   </PropertyGroup>
   <PropertyGroup>
@@ -24,7 +26,7 @@
   </PropertyGroup>
   <PropertyGroup />
   <PropertyGroup>
-    <ImportedNamespaces>Crabbycord.Classes.ApplicationFileSystem=False,Crabbycord.Classes.ApplicationFileSystem.AppConfig=False,Crabbycord.Classes.AsynchronousProcessor=False,Crabbycord.Classes.BotCommands.Commands=False,Crabbycord.Classes.BotConnection=False,Crabbycord.Classes.CuttlyApi=False,Crabbycord.Classes.ErrorHandling=False,Crabbycord.Classes.ErrorHandling.Classes=False,Crabbycord.Classes.ErrorHandling.ErrorReporter=False,Crabbycord.Classes.Extensions=False,Crabbycord.Classes.Messaging=False,Crabbycord.Classes.Utilities=False,Crabbycord.Classes.Utilities.HttpUtilities=False,Crabbycord.My.Resources=False,DSharpPlus=False,DSharpPlus.CommandsNext=False,DSharpPlus.Entities=False,DSharpPlus.Entities.DiscordChannel=False,DSharpPlus.EventArgs=False,DSharpPlus.Interactivity=False,DSharpPlus.Interactivity.Enums=False,DSharpPlus.Interactivity.Extensions=False,DSharpPlus.SlashCommands=False,Google.Apis.Services=False,Google.Apis.YouTube.v3=False,JetBrains.Annotations=False,Newtonsoft.Json=False,Newtonsoft.Json.Converters=False,Newtonsoft.Json.Linq=False,System.Data.SQLite=False,System.Diagnostics.CodeAnalysis=False,System.IO=False,System.Net=False,System.Net.Http=False,System.Runtime.CompilerServices=False,System.Runtime.Versioning=False,System.Text=False,System.Text.RegularExpressions=False,System.Text.RegularExpressions.Regex=False,System.Web=False,Microsoft.VisualBasic=True,System=True,System.Collections=True,System.Collections.Generic=True,System.Diagnostics=True,System.Linq=True,System.Xml.Linq=True,System.Threading.Tasks=True,Crabbycord=True</ImportedNamespaces>
+    <ImportedNamespaces>Crabbycord.Classes=False,Crabbycord.Classes.Analytics.Classes=False,Crabbycord.Classes.ApplicationFileSystem=False,Crabbycord.Classes.ApplicationFileSystem.AppConfig=False,Crabbycord.Classes.AsynchronousProcessor=False,Crabbycord.Classes.BotCommands.Commands=False,Crabbycord.Classes.BotConnection=False,Crabbycord.Classes.CuttlyApi=False,Crabbycord.Classes.ErrorHandling=False,Crabbycord.Classes.ErrorHandling.Classes=False,Crabbycord.Classes.ErrorHandling.ErrorReporter=False,Crabbycord.Classes.Extensions=False,Crabbycord.Classes.Messaging=False,Crabbycord.Classes.RegularExpressions=False,Crabbycord.Classes.RegularExpressions.BotRegexRegistry=False,Crabbycord.Classes.Utilities=False,Crabbycord.Classes.Utilities.HttpUtilities=False,Crabbycord.My.Resources=False,DSharpPlus=False,DSharpPlus.CommandsNext=False,DSharpPlus.Entities=False,DSharpPlus.Entities.DiscordChannel=False,DSharpPlus.EventArgs=False,DSharpPlus.Exceptions=False,DSharpPlus.Interactivity=False,DSharpPlus.Interactivity.Enums=False,DSharpPlus.Interactivity.Extensions=False,DSharpPlus.SlashCommands=False,Google.Apis.Services=False,Google.Apis.YouTube.v3=False,JetBrains.Annotations=False,Newtonsoft.Json=False,Newtonsoft.Json.Converters=False,Newtonsoft.Json.Linq=False,PuppeteerSharp=False,System.Data.SQLite=False,System.Diagnostics.CodeAnalysis=False,System.IO=False,System.Net=False,System.Net.Http=False,System.Runtime.CompilerServices=False,System.Runtime.Versioning=False,System.Text=False,System.Text.RegularExpressions=False,System.Text.RegularExpressions.Regex=False,System.Threading=False,System.Web=False,Microsoft.VisualBasic=True,System=True,System.Collections=True,System.Collections.Generic=True,System.Diagnostics=True,System.Linq=True,System.Xml.Linq=True,System.Threading.Tasks=True,Crabbycord=True</ImportedNamespaces>
     <GeneratePackageOnBuild>False</GeneratePackageOnBuild>
     <Copyright>Simple coders</Copyright>
     <PackageIcon>krabby.ico</PackageIcon>
@@ -43,6 +45,8 @@
     <None Remove="DeletedClasses\**" />
   </ItemGroup>
   <ItemGroup>
+    <Import Include="Crabbycord.Classes" />
+    <Import Include="Crabbycord.Classes.Analytics.Classes" />
     <Import Include="Crabbycord.Classes.ApplicationFileSystem" />
     <Import Include="Crabbycord.Classes.ApplicationFileSystem.AppConfig" />
     <Import Include="Crabbycord.Classes.AsynchronousProcessor" />
@@ -54,6 +58,9 @@
     <Import Include="Crabbycord.Classes.ErrorHandling.ErrorReporter" />
     <Import Include="Crabbycord.Classes.Extensions" />
     <Import Include="Crabbycord.Classes.Messaging" />
+    <Import Include="Crabbycord.Classes.RegularExpressions" />
+    <Import Include="Crabbycord.Classes.RegularExpressions.BotRegexRegistry" />
+    <Import Include="Crabbycord.Classes.SeerrApi.Classes" />
     <Import Include="Crabbycord.Classes.Utilities" />
     <Import Include="Crabbycord.Classes.Utilities.HttpUtilities" />
     <Import Include="Crabbycord.My.Resources" />
@@ -62,6 +69,7 @@
     <Import Include="DSharpPlus.Entities" />
     <Import Include="DSharpPlus.Entities.DiscordChannel" />
     <Import Include="DSharpPlus.EventArgs" />
+    <Import Include="DSharpPlus.Exceptions" />
     <Import Include="DSharpPlus.Interactivity" />
     <Import Include="DSharpPlus.Interactivity.Enums" />
     <Import Include="DSharpPlus.Interactivity.Extensions" />
@@ -72,6 +80,7 @@
     <Import Include="Newtonsoft.Json" />
     <Import Include="Newtonsoft.Json.Converters" />
     <Import Include="Newtonsoft.Json.Linq" />
+    <Import Include="PuppeteerSharp" />
     <Import Include="System.Data.SQLite" />
     <Import Include="System.Diagnostics.CodeAnalysis" />
     <Import Include="System.IO" />
@@ -82,6 +91,7 @@
     <Import Include="System.Text" />
     <Import Include="System.Text.RegularExpressions" />
     <Import Include="System.Text.RegularExpressions.Regex" />
+    <Import Include="System.Threading" />
     <Import Include="System.Web" />
   </ItemGroup>
   <ItemGroup>
@@ -136,49 +146,43 @@
     <Folder Include="bin\Release\net8.0-windows7.0\Crabbycord\" />
     <Folder Include="Classes\GoogleAPIs\YouTube\VideoAnnouncements\DataBase\" />
     <Folder Include="Classes\Messaging\" />
-    <Folder Include="Classes\Plex\" />
     <Folder Include="Classes\UserDataAccess\" />
   </ItemGroup>
   <ItemGroup>
-    <PackageReference Include="Betalgo.Ranul.OpenAI" Version="9.1.0" />
-    <PackageReference Include="DSharpPlus" Version="4.5.1" />
-    <PackageReference Include="DSharpPlus.CommandsNext" Version="4.5.1" />
-    <PackageReference Include="DSharpPlus.Interactivity" Version="4.5.1" />
-    <PackageReference Include="DSharpPlus.SlashCommands" Version="4.5.1" />
-    <PackageReference Include="Google.Apis" Version="1.70.0" />
-    <PackageReference Include="Google.Apis.Auth" Version="1.70.0" />
-    <PackageReference Include="Google.Apis.Core" Version="1.70.0" />
-    <PackageReference Include="Google.Apis.YouTube.v3" Version="1.70.0.3847" />
-    <PackageReference Include="JetBrains.Annotations" Version="2025.2.1" />
+    <PackageReference Include="Betalgo.Ranul.OpenAI" Version="9.2.6" />
+    <PackageReference Include="DSharpPlus" Version="4.5.3" />
+    <PackageReference Include="DSharpPlus.CommandsNext" Version="4.5.3" />
+    <PackageReference Include="DSharpPlus.Interactivity" Version="4.5.3" />
+    <PackageReference Include="DSharpPlus.SlashCommands" Version="4.5.3" />
+    <PackageReference Include="Google.Apis" Version="1.78.0" />
+    <PackageReference Include="Google.Apis.Auth" Version="1.78.0" />
+    <PackageReference Include="Google.Apis.Core" Version="1.78.0" />
+    <PackageReference Include="Google.Apis.YouTube.v3" Version="1.78.0.4325" />
+    <PackageReference Include="Google.GenAI" Version="2.2.0" />
+    <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" />
     <PackageReference Include="OpenWeatherAPI" Version="1.0.2" />
-    <PackageReference Include="Serilog" Version="4.3.0" />
-    <PackageReference Include="Serilog.Extensions.Logging" Version="9.0.2" />
-    <PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
+    <PackageReference Include="PuppeteerSharp" Version="25.18.1" />
+    <PackageReference Include="Serilog" Version="4.4.0" />
+    <PackageReference Include="Serilog.Extensions.Logging" Version="11.0.0" />
+    <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
     <PackageReference Include="System.Data.DataSetExtensions" Version="4.5.0" />
-    <PackageReference Include="Microsoft.AspNetCore.SystemWebAdapters" Version="2.0.0" />
-    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="9.0.8" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="9.0.8" />
-    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="9.0.8" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="9.0.8" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="9.0.8" />
-    <PackageReference Include="Microsoft.Extensions.Http" Version="9.0.8" />
-    <PackageReference Include="Microsoft.Extensions.Logging" Version="9.0.8" />
-    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="9.0.8" />
-    <PackageReference Include="Microsoft.Extensions.Options" Version="9.0.8" />
-    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="9.0.8" />
-    <PackageReference Include="Microsoft.Extensions.Primitives" Version="9.0.8" />
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
-    <PackageReference Include="System.CodeDom" Version="9.0.8" />
-    <PackageReference Include="System.Data.SqlClient" Version="4.9.0" />
-    <PackageReference Include="System.Data.SQLite" Version="2.0.1" />
-    <PackageReference Include="System.Diagnostics.DiagnosticSource" Version="9.0.8" />
-    <PackageReference Include="System.Management" Version="9.0.8" />
-    <PackageReference Include="System.Net.Http.Json" Version="9.0.8" />
-    <PackageReference Include="System.Net.Security" Version="4.3.2" />
-    <PackageReference Include="System.Runtime.CompilerServices.Unsafe" Version="6.1.2" />
-    <PackageReference Include="System.Text.Encodings.Web" Version="9.0.8" />
-    <PackageReference Include="System.Text.Json" Version="9.0.8" />
+    <PackageReference Include="Microsoft.AspNetCore.SystemWebAdapters" Version="2.3.0" />
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Abstractions" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Http" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Primitives" Version="11.0.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+    <PackageReference Include="System.Data.SqlClient" Version="4.9.1" />
+    <PackageReference Include="System.Data.SQLite" Version="1.0.119" />
+    <PackageReference Include="System.Management" Version="11.0.0" />
   </ItemGroup>
   <ItemGroup>
     <Compile Remove="Classes\BotOutput\LastYouTubeVideoInformation.vb" />

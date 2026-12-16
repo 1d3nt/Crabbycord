@@ -9,20 +9,25 @@
     ''' get the client ping, create a reconnection message, and send the message to the Discord channel.
     ''' It is crucial for monitoring the bot's connection status and performance.
     ''' </remarks>
-    Friend Class BotConnectedHandler
+    Friend MustInherit Class BotConnectedHandler
 
         ''' <summary>
         ''' Sends a message to the designated channel indicating reconnection and latency.
         ''' </summary>
-        Friend Shared Async Sub HandleReconnectionAsync()
-            Dim channel = GetDebugTextChannel()
+        Friend Shared Async Function HandleReconnectionAsync() As Task
+            Try
+                Dim channel = GetDebugTextChannel()
 
-            If channel IsNot Nothing Then
-                Dim latency = GetClientPing()
-                Dim message = CreateReconnectionMessage(latency)
-                Await MessageSender.SendMessageToChannelAsync("BotConnectedHandler", channel, message)
-            End If
-        End Sub
+                If channel IsNot Nothing Then
+                    Dim latency = GetClientPing()
+                    Dim message = CreateReconnectionMessage(latency)
+                    
+                    Await MessageSender.SendMessageToChannelAsync("BotConnectedHandler", channel, message)
+                End If
+            Catch ex As Exception
+                Logger.WriteErrorToConsole($"[Reconnection Log Failure]: Exhausted retries or encountered critical error: {ex.Message}")
+            End Try
+        End Function
 
         ''' <summary>
         ''' Retrieves the debug text channel from the bot instance.
@@ -46,7 +51,7 @@
         ''' <param name="latency">The latency to the Discord API server in milliseconds.</param>
         ''' <returns>The reconnection message as a string.</returns>
         Private Shared Function CreateReconnectionMessage(latency As Integer) As String
-            Return $"Reconnected: **{BotName}** latency to the Discord API server: {latency} milliseconds."
+            Return $"Reconnected: **{BotNameValue}** latency to the Discord API server: {latency} milliseconds."
         End Function
     End Class
 End Namespace

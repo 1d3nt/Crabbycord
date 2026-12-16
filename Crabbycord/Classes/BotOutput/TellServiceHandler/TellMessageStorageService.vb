@@ -14,14 +14,11 @@ Namespace Classes.BotOutput.TellServiceHandler
         Private _isDisposed As Boolean
 
         ''' <summary>
-        ''' The tell user command message pattern.
+        ''' The tell user or role command message pattern.
+        ''' Group 1: The Target ID (User or Role)
+        ''' Group 2: The Message payload
         ''' </summary>
-        Private Const TellUserMessagePattern As String = "([0-9]{18})\> ?(.*)"
-
-        ''' <summary>
-        ''' The compiled regex for the tell user message pattern with options compiled and ignore case.
-        ''' </summary>
-        Private Shared ReadOnly TellUserMessageMatch As New Regex(TellUserMessagePattern, RegexOptions.IgnoreCase Or RegexOptions.Compiled)
+        Private Const TellUserMessagePattern As String = "(?:<@!?[&]?([0-9]{17,20})>)\s*(.*)"
 
         ''' <summary>
         ''' Represents the connection string used for the SQLite database.
@@ -31,13 +28,13 @@ Namespace Classes.BotOutput.TellServiceHandler
         ''' <summary>
         ''' Represents the Discord interaction data associated with this instance.
         ''' </summary>
-        Private ReadOnly _discordInteractionData As DiscordInteractionData
+        Private ReadOnly _discordInteractionData As BotInteractionContext
 
         ''' <summary>
         ''' Initializes a new instance of the <see cref="TellMessageStorageService"/> class.
         ''' </summary>
         ''' <param name="interactionData">The Discord interaction data to be associated with this instance.</param>
-        Public Sub New(interactionData As DiscordInteractionData)
+        Public Sub New(interactionData As BotInteractionContext)
             _discordInteractionData = interactionData
         End Sub
 
@@ -52,16 +49,16 @@ Namespace Classes.BotOutput.TellServiceHandler
         ''' inserts the message into the database, and finally sends a confirmation message to the Discord channel.
         ''' </remarks>
         Friend Async Function InsertMessageIntoDatabase() As Task
-            Dim success = Await CheckDatabaseExistenceAsync()
+            Dim success = Await CheckDatabaseExistenceAsync().ConfigureAwait(False)
             If success Then
-                Dim messageData = Await CreateMessageData()
+                Dim messageData = Await CreateMessageData().ConfigureAwait(False)
                 If messageData IsNot Nothing Then
-                    Await InsertMessageAsync(messageData)
-                    Await SendConfirmationMessage()
+                    Await InsertMessageAsync(messageData).ConfigureAwait(False)
+                    Await SendConfirmationMessage().ConfigureAwait(False)
                 Else
                     Const errorMessage = "Error: Could not create message data."
                     Dim discordChannel = _discordInteractionData.Channel
-                    Await MessageSender.SendMessageToChannelAsync("TellMessageStorageService", discordChannel, errorMessage )
+                    Await MessageSender.SendMessageToChannelAsync("TellMessageStorageService", discordChannel, errorMessage ).ConfigureAwait(False)
                 End If
             End If
         End Function
@@ -72,7 +69,7 @@ Namespace Classes.BotOutput.TellServiceHandler
         ''' <param name="message">The message string to extract the user message from.</param>
         ''' <returns>The extracted user message.</returns>
         Private Shared Function ExtractUserMessage(message As String) As Match
-            Return TellUserMessageMatch.Match(message)
+            Return Instance.GetRegex(TellUserMessagePattern, RegexOptions.IgnoreCase).Match(message)
         End Function
 
         ''' <summary>
@@ -89,11 +86,11 @@ Namespace Classes.BotOutput.TellServiceHandler
             Return Nothing
         End Function
 
-        ''' <summary>
-        ''' Creates a new TellMessageData object with the necessary information.
+''' <summary>
+        ''' Creates a new TellMessageData object with the necessary information by attempting to resolve the target ID as a member or a role.
         ''' </summary>
         ''' <returns>
-        ''' A TellMessageData object with the necessary information for inserting a message into the database, or Nothing if the member ID could not be parsed.
+        ''' A TellMessageData object with the necessary information for inserting a message into the database, or Nothing if the target ID could not be parsed or found.
         ''' </returns>
         ''' <remarks>
         ''' This method uses the _discordInteractionData member to populate the properties of the TellMessageData object.
@@ -101,27 +98,46 @@ Namespace Classes.BotOutput.TellServiceHandler
         Private Async Function CreateMessageData() As Task(Of TellMessageData)
             Dim message = _discordInteractionData.Message
             Dim userMessage = ExtractUserMessage(message)
-            Dim memberId = ExtractMemberId(userMessage)
-            If memberId.HasValue Then
-                Dim discordMember = Await BotInstance.GetDiscordMemberAsync(memberId.Value)
-                Return CreateTellMessageData(discordMember, userMessage)
+            Dim targetId = ExtractMemberId(userMessage)
+
+            If targetId.HasValue Then
+                Dim guild = _discordInteractionData.Channel.Guild
+                Dim rawMessageText = GetMessageContent(userMessage.Groups(2).Value)
+
+                ' 1. Try resolving as a Discord Member
+                Try
+                    Dim discordMember = Await guild.GetMemberAsync(targetId.Value).ConfigureAwait(False)
+                    If discordMember IsNot Nothing Then
+                        Return CreateTellMessageData(discordMember.Username, discordMember.Id, rawMessageText)
+                    End If
+                Catch
+                    ' Fall through if member lookup fails
+                End Try
+
+                ' 2. Try resolving as a Discord Role
+                Dim discordRole = guild.GetRole(targetId.Value)
+                If discordRole IsNot Nothing Then
+                    Return CreateTellMessageData(discordRole.Name, discordRole.Id, rawMessageText)
+                End If
             End If
+
             Return Nothing
         End Function
 
         ''' <summary>
         ''' Creates a new TellMessageData object with the necessary information.
         ''' </summary>
-        ''' <param name="discordMember">The Discord member to use for creating the TellMessageData object.</param>
-        ''' <param name="userMessage">The user message to use for creating the TellMessageData object.</param>
+        ''' <param name="targetName">The username or role name to use for creating the TellMessageData object.</param>
+        ''' <param name="targetId">The user ID or role ID to use for creating the TellMessageData object.</param>
+        ''' <param name="messageContent">The message content to store.</param>
         ''' <returns>A new TellMessageData object with the necessary information.</returns>
-        Private Function CreateTellMessageData(discordMember As DiscordMember, userMessage As Match) As TellMessageData
+        Private Function CreateTellMessageData(targetName As String, targetId As ULong, messageContent As String) As TellMessageData
             Return New TellMessageData With {
-                .Username = discordMember.Username,
-                .UserId = discordMember.Id,
+                .Username = targetName,
+                .UserId = targetId,
                 .RequestDisplayName = _discordInteractionData.Member.DisplayName,
                 .RequestUserId = _discordInteractionData.Member.Id,
-                .Message = GetMessageContent(userMessage.Groups(2).Value),
+                .Message = messageContent,
                 .Date = Date.Now.ToString("dd MMM yyyy HH:mm")
             }
         End Function
@@ -138,7 +154,7 @@ Namespace Classes.BotOutput.TellServiceHandler
         Private Async Function SendConfirmationMessage() As Task
             Dim confirmationMessage As String = $"Ok {_discordInteractionData.Member.Mention}..."
             Dim discordChannel = _discordInteractionData.Channel
-            Await MessageSender.SendMessageToChannelAsync("TellMessageStorageService", discordChannel, confirmationMessage )
+            Await MessageSender.SendMessageToChannelAsync("TellMessageStorageService", discordChannel, confirmationMessage ).ConfigureAwait(False)
         End Function
 
         ''' <summary>
@@ -149,7 +165,7 @@ Namespace Classes.BotOutput.TellServiceHandler
         Private Shared Async Function InsertMessageAsync(message As TellMessageData) As Task
             Try
                 Using connection As New SQLiteConnection(ConnectionString)
-                    Await connection.OpenAsync()
+                    Await connection.OpenAsync().ConfigureAwait(False)
 
                     Const commandText = "INSERT INTO TellMessages (Username, UserId, RequestDisplayName, RequestUserId, Message, Date) VALUES (@Username, @UserId, @RequestDisplayName, @RequestUserId, @Message, @Date)"
                     Using command As New SQLiteCommand(commandText, connection)
@@ -160,12 +176,12 @@ Namespace Classes.BotOutput.TellServiceHandler
                         command.Parameters.AddWithValue("@Message", message.Message)
                         command.Parameters.AddWithValue("@Date", message.Date)
 
-                        Await command.ExecuteNonQueryAsync()
-                        Await connection.CloseAsync()
+                        Await command.ExecuteNonQueryAsync().ConfigureAwait(False)
+                        Await connection.CloseAsync().ConfigureAwait(False)
                     End Using
                 End Using
             Catch ex As Exception
-                Console.WriteLine($"Error inserting message: {ex.Message}")
+                Logger.WriteErrorToConsole("Message insertion failure", ex)
             End Try
         End Function
 
@@ -175,7 +191,7 @@ Namespace Classes.BotOutput.TellServiceHandler
         ''' <returns>True if the database exists or was successfully created; otherwise, false.</returns>
         Private Shared Async Function CheckDatabaseExistenceAsync() As Task(Of Boolean)
             If Not File.Exists(GetDatabaseTellMessagesPath()) Then
-                Dim success As Boolean = Await CreateDatabaseAsync()
+                Dim success As Boolean = Await CreateDatabaseAsync().ConfigureAwait(False)
 
                 If Not success Then
                     Throw New Exception("Failed to create database.")
@@ -192,18 +208,19 @@ Namespace Classes.BotOutput.TellServiceHandler
         Private Shared Async Function CreateDatabaseAsync() As Task(Of Boolean)
             Try
                 Using connection As New SQLiteConnection(ConnectionString)
-                    Await connection.OpenAsync()
+                    Await connection.OpenAsync().ConfigureAwait(False)
 
                     Using command As New SQLiteCommand(connection)
                         command.CommandText = "CREATE TABLE IF NOT EXISTS TellMessages (Username TEXT, UserId TEXT, RequestDisplayName TEXT, RequestUserId TEXT, Message TEXT, Date TEXT)"
-                        Await command.ExecuteNonQueryAsync()
+                        Await command.ExecuteNonQueryAsync().ConfigureAwait(False)
                     End Using
 
-                    Await connection.CloseAsync()
+                    Await connection.CloseAsync().ConfigureAwait(False)
                 End Using
 
                 Return True
             Catch ex As Exception
+                Logger.WriteErrorToConsole("Database creation failure", ex)
                 Return False
             End Try
         End Function
@@ -222,6 +239,7 @@ Namespace Classes.BotOutput.TellServiceHandler
         End Function
 
 #Region " IDisposable "
+
         ''' <summary>
         ''' Releases all resources used by the object.
         ''' </summary>
@@ -231,8 +249,8 @@ Namespace Classes.BotOutput.TellServiceHandler
         Private Sub Dispose(disposing As Boolean)
             If Not _isDisposed Then
                 If disposing Then
-                    GC.Collect()
-                    GC.WaitForPendingFinalizers()
+                    ' Managed resources can be cleaned up here if needed.
+                    ' SQLite objects are safely managed by their matching "Using" blocks.
                 End If
             End If
 

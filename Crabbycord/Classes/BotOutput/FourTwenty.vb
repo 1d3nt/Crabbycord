@@ -4,9 +4,9 @@ Imports DSharpPlus.Interactivity.EventHandling
 Namespace Classes.BotOutput
 
     ''' <summary>
-    ''' The <see cref="FourTwenty"/> class represents a timer-based mechanism for sending periodic announcements for 4:20 events.
+    ''' Represents a timer-based mechanism for sending periodic announcements for 4:20 events.
     ''' </summary>
-    Friend Class FourTwenty
+    Friend MustInherit Class FourTwenty
 
         ''' <summary>
         ''' Represents the hour at which the 4:20 announcement is scheduled.

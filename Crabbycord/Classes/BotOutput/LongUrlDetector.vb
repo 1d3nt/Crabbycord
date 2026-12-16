@@ -5,7 +5,7 @@ Namespace Classes.BotOutput
     ''' <summary>
     ''' Detects and analyzes long URLs in message content, shortening them if necessary.
     ''' </summary>
-    Friend Class LongUrlDetector
+    Friend MustInherit Class LongUrlDetector
 
         ''' <summary>
         ''' The maximum length allowed for a URL.
@@ -19,17 +19,12 @@ Namespace Classes.BotOutput
         Private Const UrlPattern As String = "https?:\/\/(?!tenor)([-\w]*\.)(?!tenor)\S*"
 
         ''' <summary>
-        ''' Regular expression to match URLs.
-        ''' </summary>
-        Private Shared ReadOnly UrlRegex As New Regex(UrlPattern, RegexOptions.IgnoreCase Or RegexOptions.Compiled)
-
-        ''' <summary>
         ''' Dictionary to map CuttlyStatus enum values to corresponding messages.
         ''' </summary>
         Private Shared ReadOnly StatusMessages As New Dictionary(Of CuttlyStatus, String) From {
-            {CuttlyStatus.Success, "trying to break the internet with that URL? Use this shorter one instead: {0}."},
-            {CuttlyStatus.MonthlyLimitReached, "Sorry, can't shorten your link! My creator's too tight-fisted, and we've run out of free monthly usage."},
-            {CuttlyStatus.Unknown, ErrorFallbackMessage}
+                {CuttlyStatus.Success, "trying to break the internet with that URL? Use this shorter one instead: {0}."},
+                {CuttlyStatus.MonthlyLimitReached, "Sorry, can't shorten your link! My creator's too tight-fisted, and we've run out of free monthly usage."},
+                {CuttlyStatus.Unknown, ErrorFallbackMessage}
             }
 
         ''' <summary>
@@ -48,11 +43,12 @@ Namespace Classes.BotOutput
 
             Dim messageContent = e.Message.Content
 
-            If UrlRegex.IsMatch(messageContent) Then
-                Dim matchedUrl = UrlRegex.Match(messageContent).Value
+            Dim rx = Instance.GetRegex(UrlPattern, RegexOptions.IgnoreCase)
+            If rx.IsMatch(messageContent) Then
+                Dim matchedUrl = rx.Match(messageContent).Value
 
                 If matchedUrl.Length > MaxUrlLength Then
-                    Await ProcessLongUrl(e, matchedUrl)
+                    Await ProcessLongUrl(e, matchedUrl).ConfigureAwait(False)
                 End If
             End If
         End Function
@@ -63,12 +59,12 @@ Namespace Classes.BotOutput
         ''' <param name="e">The MessageCreateEventArgs containing the message to be analyzed.</param>
         ''' <param name="matchedUrl">The matched URL to be shortened.</param>
         Private Shared Async Function ProcessLongUrl(e As MessageCreateEventArgs, matchedUrl As String) As Task
-            Await SimulateDelayedResponse()
-            Dim shortenUrlResult = Await ShortenUrl(matchedUrl)
+            Await SimulateDelayedResponse().ConfigureAwait(False)
+            Dim shortenUrlResult = Await ShortenUrl(matchedUrl).ConfigureAwait(False)
             Dim message = GetMessageBasedOnCuttlyStatus(shortenUrlResult, e.Message.Content, e.Channel)
-            Await SendMessageToChannel(e, message)
+            Await SendMessageToChannel(e, message).ConfigureAwait(False)
             If shortenUrlResult.Status = CuttlyStatus.Success Then
-                Await DeleteOriginalMessage(e)
+                Await DeleteOriginalMessage(e).ConfigureAwait(False)
             End If
         End Function
 
@@ -80,7 +76,7 @@ Namespace Classes.BotOutput
         Private Shared Async Function ShortenUrl(matchedUrl As String) As Task(Of ShortenedUrlResult)
             Dim apiKey = AppConfig.BotConfiguration.CuttlyApiKey
             Dim cuttly = New CuttlyApiClient(apiKey)
-            Return Await cuttly.ShortenUrlAndCheckStatus(matchedUrl)
+            Return Await cuttly.ShortenUrlAndCheckStatus(matchedUrl).ConfigureAwait(False)
         End Function
 
         ''' <summary>
@@ -90,7 +86,7 @@ Namespace Classes.BotOutput
         ''' <param name="message">The message to be sent to the channel.</param>
         Private Shared Async Function SendMessageToChannel(e As MessageCreateEventArgs, message As String) As Task
             Dim member = e.Author
-            Await e.Channel.SendMessageAsync($"{member.Mention} {message}")
+            Await e.Channel.SendMessageAsync($"{member.Mention} {message}").ConfigureAwait(False)
         End Function
 
         ''' <summary>
@@ -107,7 +103,7 @@ Namespace Classes.BotOutput
         ''' </remarks>
         Private Shared Async Function DeleteOriginalMessage(e As MessageCreateEventArgs) As Task
             SharedResources.BotIsDeletingMessage = True
-            Await e.Message.DeleteAsync()
+            Await e.Message.DeleteAsync().ConfigureAwait(False)
         End Function
 
         ''' <summary>

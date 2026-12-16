@@ -1,4 +1,5 @@
-﻿Imports Crabbycord.Classes.GoogleAPIs.YouTube.VideoAnnouncements.CustomEventArgs
+﻿Imports Crabbycord.Classes.GoogleAPIs.YouTube.Classes
+Imports Crabbycord.Classes.GoogleAPIs.YouTube.VideoAnnouncements.CustomEventArgs
 Imports Crabbycord.Classes.GoogleAPIs.YouTube.VideoAnnouncements.Services
 Imports Crabbycord.Classes.GoogleAPIs.YouTube.VideoAnnouncements.Session
 
@@ -60,13 +61,13 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements
             AddHandler _listener.ChannelVerified, AddressOf OnChannelVerified
 
             For Each channelId In _channelSubscriptions.Values
-                Await _listener.SubscribeAsync(channelId)
+                Await _listener.SubscribeAsync(channelId).ConfigureAwait(False)
             Next
 
-            Await _listener.StartAsync()
+            Await _listener.StartAsync().ConfigureAwait(False)
 
             SaveSession(_listener.Session)
-            Console.WriteLine($"{StandardTimeFormat} Monitoring and listening for YouTube subscriptions.")
+            Logger.WriteLogToConsole("Monitoring and listening for YouTube subscriptions.")
         End Function
 
         ''' <summary>
@@ -75,7 +76,7 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements
         Public Async Function UnsubscribeFromAllChannelsAsync() As Task
             If _listener IsNot Nothing Then
                 For Each channelId In _channelSubscriptions.Values
-                    Await _listener.UnsubscribeAsync(channelId)
+                    Await _listener.UnsubscribeAsync(channelId).ConfigureAwait(False)
                 Next
                 _listener.Stop()
             End If
@@ -89,7 +90,7 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements
         Public Async Function UnsubscribeFromChannelAsync(channelId As String) As Task
             If _listener IsNot Nothing Then
                 If _channelSubscriptions.ContainsValue(channelId) Then
-                    Await _listener.UnsubscribeAsync(channelId)
+                    Await _listener.UnsubscribeAsync(channelId).ConfigureAwait(False)
                 End If
             End If
         End Function
@@ -103,9 +104,12 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements
         ''' </returns>
         Private Shared Function CreateListener() As ListenerService
             Dim session = LoadSession()
-            If session IsNot Nothing AndAlso session.CallbackUrl <> CallbackUrl Then
+
+            If session IsNot Nothing AndAlso Not String.Equals(session.CallbackUrl, CallbackUrl, StringComparison.OrdinalIgnoreCase) Then
+                BotInstance.SendDebugMessage($"Stored WebSub CallbackUrl ('{session.CallbackUrl}') does not match current CallbackUrl ('{CallbackUrl}'). Resetting session.")
                 session = Nothing
             End If
+
             If session Is Nothing Then
                 Return New ListenerService(Host, Port, CallbackUrl)
             Else
@@ -137,22 +141,8 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements
         Friend Shared Sub SaveSession(session As ListenerSession)
             Dim sessionPath As String = GetSessionFilePath()
             Dim json As String = JsonConvert.SerializeObject(session)
-            If File.Exists(sessionPath) Then
-                File.WriteAllText(sessionPath, json)
-            End If
-            SendDebugMessageForSession(json)
-        End Sub
 
-        ''' <summary>
-        ''' Sends the serialized session data to the debug channel to monitor unsubscriptions.
-        ''' </summary>
-        ''' <param name="json">The serialized JSON representation of the session.</param>
-        ''' <remarks>
-        ''' This method is used to monitor unsubscriptions due to previous errors where channels were not unsubscribed correctly.
-        ''' </remarks>
-        Private Shared Sub SendDebugMessageForSession(json As String)
-            Dim debugMessage As String = $"```json{Environment.NewLine}{json}{Environment.NewLine}```"
-            BotInstance.SendDebugMessage(debugMessage)
+            File.WriteAllText(sessionPath, json)
         End Sub
 
         ''' <summary>
@@ -175,14 +165,28 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements
         Private Async Sub OnNewVideoPublished(sender As Object, e As VideoEventArgs)
             Dim listener = CType(sender, ListenerService)
             Dim channel = BotInstance.GetDefaultTextChannel()
-            Dim videoId = e.Video.Id
-            Dim channelId = Await GetChannelIdFromVideoId(videoId)
+            Dim videoId = e.Video?.Id
 
-            If channelId IsNot Nothing AndAlso _channelSubscriptions.ContainsValue(channelId) Then
-                Await channel.SendMessageAsync($"https://www.youtube.com/watch?v={videoId}")
-                SaveSession(listener.Session)
+            If String.IsNullOrWhiteSpace(videoId) Then
+                BotInstance.SendDebugMessage("Received a YouTube notification, but the Video ID was missing or empty.")
+                Exit Sub
+            End If
+
+            ' Try to verify channel ID via API, but fall back to posting if the video ID is valid
+            Dim channelId = Await GetChannelIdFromVideoId(videoId).ConfigureAwait(False)
+
+            If channelId IsNot Nothing Then
+                If _channelSubscriptions.ContainsValue(channelId) Then
+                    Await channel.SendMessageAsync($"https://www.youtube.com/watch?v={videoId}").ConfigureAwait(False)
+                    SaveSession(listener.Session)
+                Else
+                    BotInstance.SendDebugMessage($"Ignored YouTube video ({videoId}) because channel ID ({channelId}) is not in _channelSubscriptions.")
+                End If
             Else
-                BotInstance.SendDebugMessage($"Attempted to publish a YouTube video ({videoId}), but the channel ID might be niothing or the video is not in the subscribed channels list.")
+                ' API verification lookup failed or timed out, but WebSub pushed a valid video ID — post it anyway
+                BotInstance.SendDebugMessage($"API verification lookup failed for video ({videoId}), but WebSub pushed it. Posting directly.")
+                Await channel.SendMessageAsync($"https://www.youtube.com/watch?v={videoId}").ConfigureAwait(False)
+                SaveSession(listener.Session)
             End If
         End Sub
 
@@ -197,7 +201,7 @@ Namespace Classes.GoogleAPIs.YouTube.VideoAnnouncements
             End If
 
             Try
-                Dim videoDetails = Await New GoogleServices().GetVideoDetails(videoId)
+                Dim videoDetails = Await BotGoogleServices.Instance.GetVideoDetailsAsync(videoId).ConfigureAwait(False)
                 If videoDetails?.Snippet?.ChannelId IsNot Nothing Then
                     Return videoDetails.Snippet.ChannelId
                 End If

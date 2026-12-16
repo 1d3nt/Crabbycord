@@ -8,7 +8,7 @@
     ''' <para>This class is not actively maintained and is provided as is.</para>
     ''' <para>Note: This class does not adhere to the Single Responsibility Principle (SRP) as it will be deleted soon.</para>
     ''' </remarks>
-    Friend Class ExplainDiscordMeme
+    Friend MustInherit Class ExplainDiscordMeme
 
         ''' <summary>
         ''' Gets the information of the last meme used.

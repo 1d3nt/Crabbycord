@@ -7,7 +7,7 @@
     ''' This class contains predefined responses that the bot will use to acknowledge the deletion of a message.
     ''' These responses add a touch of humor and personalization by including the user's name or identifier.
     ''' </remarks>
-    Friend Class DeletedMessages
+    Friend MustInherit Class DeletedMessages
 
         ''' <summary>
         ''' Gets the array of responses the bot will use when a message is deleted.

@@ -5,7 +5,7 @@ Namespace Classes
     ''' <summary>
     ''' Provides a mechanism to safely share state about whether the bot is deleting a message across multiple threads.
     ''' </summary>
-    Friend Class SharedResources
+    Friend MustInherit Class SharedResources
 
 #Disable Warning BC42309
         ''' <summary>

@@ -1,16 +1,21 @@
-﻿Imports Crabbycord.Classes.BotOutput
-Imports DSharpPlus.CommandsNext.Attributes
-Imports Crabbycord.Classes.MovieInformation
+Imports System.Globalization
+Imports Crabbycord.Classes.BotOutput.BirthdaysHandler
+Imports Crabbycord.Classes.Analytics
 Imports Crabbycord.Classes.BotCommands.UtilityCommands.DiscordChannelTopics
 Imports Crabbycord.Classes.BotCommands.UtilityCommands.LegacyMemes
 Imports Crabbycord.Classes.BotCommands.UtilityCommands.MemberUtilities
-Imports Crabbycord.Classes.BotOutput.RepostedLinksService
-Imports Crabbycord.Classes.BotOutput.RepostedLinksService.Classes
 Imports Crabbycord.Classes.BotCommands.UtilityCommands.ServiceStatus.DiscordServiceStatus
 Imports Crabbycord.Classes.BotCommands.UtilityCommands.WebSearchUtilities
+Imports Crabbycord.Classes.BotOutput
+Imports Crabbycord.Classes.BotOutput.RepostedLinksService
+Imports Crabbycord.Classes.BotOutput.RepostedLinksService.Classes
+Imports Crabbycord.Classes.BotOutput.UserLastMessageHandler
+Imports Crabbycord.Classes.BotOutput.UserStatsHandler
+Imports Crabbycord.Classes.CheapShark
+Imports Crabbycord.Classes.MovieInformation
 Imports Crabbycord.Classes.PlexApiHandler
 Imports Crabbycord.Classes.TwitchApi
-
+Imports DSharpPlus.CommandsNext.Attributes
 
 Namespace Classes.BotCommands.Commands
 
@@ -71,7 +76,7 @@ Namespace Classes.BotCommands.Commands
                     }
 
             messageBuilder.AddComponents(discordButton)
-            Await commandContext.RespondAsync(messageBuilder)
+            Await commandContext.RespondAsync(messageBuilder).ConfigureAwait(False)
         End Function
 
         ''' <summary>
@@ -85,7 +90,7 @@ Namespace Classes.BotCommands.Commands
         <Aliases("pl", "play")>
         <Cooldown(2, 60, CooldownBucketType.User)>
         <SuppressMessage("StaticMembers", "CA1822:Mark members as static", Justification:="Avoiding marking members as static to prevent breaking commands.")>
-        Public Async Function YouTubePlayList(commandContext As CommandContext, <Description("")> number As Integer) As Task
+        Public Async Function YouTubePlayList(commandContext As CommandContext, <Description("The number of videos to include in the playlist.")> number As Integer) As Task
             Dim resource = number
             Dim message = "I guess you are just plain stupid?"
 
@@ -93,7 +98,7 @@ Namespace Classes.BotCommands.Commands
                 message = YouTubeResources(resource - 1).ResourceUrl
             End If
 
-            Await commandContext.RespondAsync(message)
+            Await commandContext.RespondAsync(message).ConfigureAwait(False)
         End Function
 
         ''' <summary>This message is used to query information about particular user.</summary>
@@ -106,9 +111,9 @@ Namespace Classes.BotCommands.Commands
         Public Async Function DiscordMemberWhois(commandContext As CommandContext, Optional discordMember As DiscordMember = Nothing) As Task
             If Not commandContext.IsBotBlackList() Then
                 Dim memberQuery = New DiscordMemberQuery(commandContext, discordMember)
-                Dim response = Await memberQuery.RequestMemberData()
+                Dim response = Await memberQuery.RequestMemberData().ConfigureAwait(False)
 
-                Await commandContext.RespondAsync(embed:=response)
+                Await commandContext.RespondAsync(embed:=response).ConfigureAwait(False)
             End If
         End Function
 
@@ -127,22 +132,25 @@ Namespace Classes.BotCommands.Commands
                 Dim omdbApiKey = AppConfig.BotConfiguration.OmdbApiKey
                 Dim plexApiKey = AppConfig.BotConfiguration.PlexApiKey
                 Dim plexServerUrl = AppConfig.BotConfiguration.PlexServerBaseUrl
-                Dim omdbApiHandler = New OmdbApiHandler(omdbApiKey, remainingText, plexApiKey, plexServerUrl )
-                Dim movieDataEmbed As DiscordEmbedBuilder = Await omdbApiHandler.RetrieveMovieDataFromApi()
+                Dim omdbApiHandler = New OmdbApiHandler(omdbApiKey, remainingText, plexApiKey, plexServerUrl)
+                Dim movieDataEmbed As DiscordEmbedBuilder = Await omdbApiHandler.RetrieveMovieDataFromApi().ConfigureAwait(False)
 
                 If movieDataEmbed Is Nothing Then
-                    Await commandContext.RespondAsync("The requested movie could not be found in the Open Movie Database.")
+                    Await commandContext.RespondAsync("The requested movie could not be found in the Open Movie Database.").ConfigureAwait(False)
                 Else
-                    Await commandContext.RespondAsync(embed:=movieDataEmbed)
+                    Await commandContext.RespondAsync(embed:=movieDataEmbed).ConfigureAwait(False)
                 End If
             End If
         End Function
+
+#Region " Plex Media "
 
         ''' <summary>
         ''' Retrieves information using the Plex API to obtain media details.
         ''' </summary>
         ''' <param name="commandContext">Represents the context in which a command is executed.</param>
         ''' <param name="remainingText">Media title or search query.</param>
+        ''' 
         ''' <returns>A Task representing the asynchronous operation.</returns>
         <UsedImplicitly>
         <Command("plex"), Description("Uses the Plex API to retrieve media information.")>
@@ -150,17 +158,109 @@ Namespace Classes.BotCommands.Commands
         <SuppressMessage("StaticMembers", "CA1822:Mark members as static", Justification:="Avoiding marking members as static to prevent breaking commands.")>
         Public Async Function RetrievePlexMediaInformation(commandContext As CommandContext, <RemainingText, Description("Specifies that the command argument takes the rest of the input without parsing.")> remainingText As String) As Task
             If Not commandContext.IsBotBlackList() Then
-                Dim plexApiKey = AppConfig.BotConfiguration.PlexApiKey
                 Dim plexServerUrl = AppConfig.BotConfiguration.PlexServerBaseUrl
-                Dim plexApiHandler = New PlexService(plexApiKey, plexServerUrl, remainingText)
-                Dim mediaEmbed As DiscordEmbedBuilder = Await plexApiHandler.RetrieveMovieDataFromApi()
+                Dim plexApiKey = AppConfig.BotConfiguration.PlexApiKey
+                Dim plexApiHandler = New PlexService(plexServerUrl, plexApiKey, remainingText)
+                Dim mediaEmbed As DiscordEmbedBuilder = Await plexApiHandler.RetrieveMovieDataFromApi().ConfigureAwait(False)
                 If mediaEmbed Is Nothing Then
-                    Await commandContext.RespondAsync("The requested movie is not available in the Plex library.")
+                    Await commandContext.RespondAsync("The requested movie is not available in the Plex library.").ConfigureAwait(False)
                 Else
-                    Await commandContext.RespondAsync(embed:=mediaEmbed)
+                    Await commandContext.RespondAsync(embed:=mediaEmbed).ConfigureAwait(False)
                 End If
             End If
         End Function
+
+        ''' <summary>
+        ''' Displays the top movies from the Plex library based on play statistics.
+        ''' </summary>
+        ''' <param name="commandContext">The context in which the command is executed, providing access to the user, channel, and other details.</param>
+        ''' <returns>
+        ''' A <see cref="Task"/> representing the asynchronous operation. Responds with a Discord embed containing the top movies or a message if no stats are found.
+        ''' </returns>
+        ''' <remarks>
+        ''' This command interacts with the Tautulli API to fetch and display the most-played movies in the Plex library.
+        ''' </remarks>
+        <UsedImplicitly>
+        <Command("topmovies"), Description("Displays the top movies from the Plex library based on play statistics.")>
+        <Aliases("tm")>
+        <SuppressMessage("StaticMembers", "CA1822:Mark members as static", Justification:="Avoiding marking members as static to prevent breaking commands.")>
+        Public Async Function ShowTopMovies(commandContext As CommandContext) As Task
+            If Not commandContext.IsBotBlackList() Then
+                Dim tautulliBaseUrl = AppConfig.BotConfiguration.TautulliBaseUrlBaseUrl
+                Dim tautulliApiKey = AppConfig.BotConfiguration.TautulliApiKey
+
+                Dim service As New PlexTopMoviesService(tautulliBaseUrl, tautulliApiKey)
+                Dim embed = Await service.GetTopMoviesEmbedAsync(commandContext).ConfigureAwait(False)
+
+                If embed Is Nothing Then
+                    Await commandContext.RespondAsync("No movie stats found.").ConfigureAwait(False)
+                    Return
+                End If
+
+                Await commandContext.RespondAsync(embed:=embed).ConfigureAwait(False)
+            End If
+        End Function
+
+        ''' <summary>
+        ''' Displays the top TV shows from the Plex library based on play statistics.
+        ''' </summary>
+        ''' <param name="commandContext">The context in which the command is executed, providing access to the user, channel, and other details.</param>
+        ''' <returns>
+        ''' A <see cref="Task"/> representing the asynchronous operation. Responds with a Discord embed containing the top TV shows or a message if no stats are found.
+        ''' </returns>
+        ''' <remarks>
+        ''' This command interacts with the Tautulli API to fetch and display the most-played TV shows in the Plex library.
+        ''' </remarks>
+        <UsedImplicitly>
+        <Command("toptv"), Description("Displays the top TV shows from the Plex library based on play statistics.")>
+        <Aliases("ttv")>
+        <SuppressMessage("StaticMembers", "CA1822:Mark members as static", Justification:="Avoiding marking members as static to prevent breaking commands.")>
+        Public Async Function ShowTopTvShows(commandContext As CommandContext) As Task
+            If Not commandContext.IsBotBlackList() Then
+                Dim tautulliBaseUrl = AppConfig.BotConfiguration.TautulliBaseUrlBaseUrl
+                Dim tautulliApiKey = AppConfig.BotConfiguration.TautulliApiKey
+
+                Dim service As New PlexTopTvShowsService(tautulliBaseUrl, tautulliApiKey)
+                Dim embed = Await service.GetTopTvEmbedAsync(commandContext).ConfigureAwait(False)
+
+                If embed Is Nothing Then
+                    Await commandContext.RespondAsync("No TV show stats found.").ConfigureAwait(False)
+                    Return
+                End If
+
+                Await commandContext.RespondAsync(embed:=embed).ConfigureAwait(False)
+            End If
+        End Function
+
+        ''' <summary>
+        ''' Displays a list of recently added movies from the Plex library.
+        ''' </summary>
+        ''' <param name="commandContext">The context in which the command is executed, providing access to the user, channel, and other details.</param>
+        ''' <returns>
+        ''' A <see cref="Task"/> representing the asynchronous operation. Responds with a Discord embed containing the recently added movies.
+        ''' </returns>
+        ''' <remarks>
+        ''' This command interacts with the Tautulli API to fetch and display the most recently added movies in the Plex library.
+        ''' </remarks>
+        <UsedImplicitly>
+        <Command("recentlyadded"), Description("Displays a list of recently added movies from the Plex library.")>
+        <Aliases("ra", "recent")>
+        <SuppressMessage("StaticMembers", "CA1822:Mark members as static", Justification:="Avoiding marking members as static to prevent breaking commands.")>
+        Public Async Function ShowRecentlyAdded(commandContext As CommandContext) As Task
+            If Not commandContext.IsBotBlackList() Then
+                Dim tautulliBaseUrl = AppConfig.BotConfiguration.TautulliBaseUrlBaseUrl
+                Dim tautulliApiKey = AppConfig.BotConfiguration.TautulliApiKey
+
+                Dim service As New PlexMostRecentMovies(tautulliBaseUrl, tautulliApiKey)
+
+                Dim data = Await service.FetchRecentMoviesDataAsync().ConfigureAwait(False)
+                Dim rows = PlexMostRecentMovies.ParseRecentMoviesData(data)
+                Dim embed = PlexMostRecentMovies.BuildSingleListEmbed(rows, commandContext)
+
+                Await commandContext.RespondAsync(embed:=embed).ConfigureAwait(False)
+            End If
+        End Function
+#End Region ' Plex Media
 
         ''' <summary>
         ''' Retrieves information using the Twitch API to obtain game details.
@@ -177,11 +277,11 @@ Namespace Classes.BotCommands.Commands
                 Dim twitchClientId = AppConfig.BotConfiguration.TwitchClientId
                 Dim twitchApiKey = AppConfig.BotConfiguration.TwitchApiKey
                 Dim twitchService = New TwitchService(twitchClientId, twitchApiKey)
-                Dim gameDataEmbed As DiscordEmbedBuilder = Await twitchService.StartAsync(remainingText)
+                Dim gameDataEmbed As DiscordEmbedBuilder = Await twitchService.StartAsync(remainingText).ConfigureAwait(False)
                 If gameDataEmbed Is Nothing Then
-                    Await commandContext.RespondAsync("The requested game could not be found in the library.")
+                    Await commandContext.RespondAsync("The requested game could not be found in the library.").ConfigureAwait(False)
                 Else
-                    Await commandContext.RespondAsync(embed:=gameDataEmbed)
+                    Await commandContext.RespondAsync(embed:=gameDataEmbed).ConfigureAwait(False)
                 End If
             End If
         End Function
@@ -196,11 +296,103 @@ Namespace Classes.BotCommands.Commands
         <Aliases("p")>
         <Cooldown(3, 60, CooldownBucketType.User)>
         <SuppressMessage("StaticMembers", "CA1822:Mark members as static", Justification:="Avoiding marking members as static to prevent breaking commands.")>
-        Public Async Function PingAsync(ByVal commandContext As CommandContext) As Task
-            Dim statusDataEmbed = Await DiscordStatus.GetDiscordStatusAsync
+        Public Async Function PingAsync(commandContext As CommandContext) As Task
+            Dim statusDataEmbed = Await DiscordStatus.GetDiscordStatusAsync.ConfigureAwait(False)
 
             If statusDataEmbed IsNot Nothing Then
-                Await commandContext.RespondAsync(embed:=statusDataEmbed)
+                Await commandContext.RespondAsync(embed:=statusDataEmbed).ConfigureAwait(False)
+            End If
+        End Function
+
+        ''' <summary>
+        ''' Retrieves and displays the current top Steam deal.
+        ''' </summary>
+        ''' <param name="commandContext">The context of the command message.</param>
+        ''' <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
+        <UsedImplicitly>
+        <Command("deal"), Description("Displays the current top Steam deal.")>
+        <Aliases("d")>
+        <Cooldown(3, 60, CooldownBucketType.User)>
+        <SuppressMessage("StaticMembers", "CA1822:Mark members as static", Justification:="Avoiding marking members as static to prevent breaking commands.")>
+        Public Async Function ShowDeal(commandContext As CommandContext) As Task
+            Dim embed = Await SteamApiHandler.RetrieveTopDeal().ConfigureAwait(False)
+
+            If embed Is Nothing Then
+                Await commandContext.RespondAsync("No deals found right now.").ConfigureAwait(False)
+            Else
+                Await commandContext.RespondAsync(embed:=embed).ConfigureAwait(False)
+            End If
+        End Function
+
+        ''' <summary>
+        ''' Fetches and displays the live, current daily user activity standings.
+        ''' </summary>
+        ''' <param name="commandContext">Represents a context in which a command is executed.</param>
+        ''' <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
+        <UsedImplicitly>
+        <Command("dailystats"), Description("Displays the current, live user activity standings for today.")>
+        <Aliases("ds")>
+        <Cooldown(1, 3600.0, CooldownBucketType.User)>
+        <SuppressMessage("StaticMembers", "CA1822:Mark members as static", Justification:="Avoiding marking members as static to prevent breaking commands.")>
+        Public Async Function DisplayLiveDailyStats(commandContext As CommandContext) As Task
+            Dim commandFailed = False
+            Dim errorMessage As String = String.Empty
+
+            Try
+                Dim embed = Await LiveStatsCommandProcessor.GenerateLiveDailyEmbedAsync().ConfigureAwait(False)
+                Await commandContext.RespondAsync(embed:=embed).ConfigureAwait(False)
+            Catch ex As Exception
+                commandFailed = True
+                errorMessage = ex.Message
+            End Try
+
+            If commandFailed Then
+                Logger.WriteErrorToConsole($"Error executing dailystats command: {errorMessage}")
+                Await commandContext.RespondAsync("⚠️ Unable to fetch live stats right now. Please try again shortly.").ConfigureAwait(False)
+            End If
+        End Function
+
+        ''' <summary>
+        ''' Fetches and displays the live, current weekly user activity standings.
+        ''' </summary>
+        ''' <param name="commandContext">Represents a context in which a command is executed.</param>
+        ''' <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
+        <UsedImplicitly>
+        <Command("weeklystats"), Description("Displays the cumulative user activity leaderboard for the current week.")>
+        <Aliases("ws")>
+        <Cooldown(1, 3600.0, CooldownBucketType.User)>
+        <SuppressMessage("StaticMembers", "CA1822:Mark members as static", Justification:="Avoiding marking members as static to prevent breaking commands.")>
+        Public Async Function DisplayWeeklyStatsAsync(commandContext As CommandContext) As Task
+            Dim processFailed As Boolean = False
+
+            Try
+
+                Dim statsResult = Await UserStatsRetrievalService.GetWeeklyUserStatsAsync().ConfigureAwait(False)
+
+                If statsResult?.Rows Is Nothing OrElse statsResult.Rows.Count = 0 Then
+                    Await commandContext.RespondAsync("❌ No user activity data recorded for this week yet!").ConfigureAwait(False)
+                    Exit Function
+                End If
+
+                Dim embedBuilder = DiscordEmbedHelper.BuildEmbed(
+                    title:="📊 LIVE WEEKLY USER STANDINGS",
+                    footerText:="Real-time data update • Next auto-broadcast Saturday at 8:30 PM"
+                )
+
+                Dim leader = statsResult.Rows(0)
+                embedBuilder.Description = $"👑 **Current Leader:** {leader.Username} with **{leader.WordCount:N0}** words!"
+
+                UserStatsRetrievalService.AddWeeklyUserRankingsToEmbed(embedBuilder, statsResult.Rows)
+
+                Await commandContext.RespondAsync(embedBuilder).ConfigureAwait(False)
+
+            Catch ex As Exception
+                Logger.WriteErrorToConsole("Error executing weeklystats command", ex)
+                processFailed = True
+            End Try
+
+            If processFailed Then
+                Await commandContext.RespondAsync("⚠️ An error occurred while generating the weekly leaderboard.").ConfigureAwait(False)
             End If
         End Function
 
@@ -219,7 +411,7 @@ Namespace Classes.BotCommands.Commands
             If Not commandContext.IsBotBlackList() Then
                 Dim topicChanger = New TopicChanger(commandContext)
                 topicChanger.ChangeChannelTopic(newTopic)
-                Await Task.CompletedTask
+                Await Task.CompletedTask.ConfigureAwait(False)
             End If
         End Function
 
@@ -236,9 +428,11 @@ Namespace Classes.BotCommands.Commands
         Public Async Function Wikipedia(commandContext As CommandContext, <RemainingText, Description("Indicates that the command argument takes the rest of the input without parsing.")> search As String) As Task
             If Not commandContext.IsBotBlackList() Then
                 Dim wikipediaSearch As New WikipediaUtility(search)
-                Dim result = Await wikipediaSearch.RequestWikipediaSearch()
+                Dim result = Await wikipediaSearch.RequestWikipediaSearch().ConfigureAwait(False)
 
-                Await commandContext.RespondAsync(result)
+                If Not String.IsNullOrWhiteSpace(result) Then
+                    Await commandContext.RespondAsync(result).ConfigureAwait(False)
+                End If
             End If
         End Function
 
@@ -252,7 +446,8 @@ Namespace Classes.BotCommands.Commands
         Public Async Function SummonDiscordMember(commandContext As CommandContext, <Description("Represents a Discord member.")> member As DiscordMember) As Task
             If Not commandContext.IsBotBlackList() Then
                 Dim message = $"**{member.Mention} {member.Mention} {member.Mention} {member.Mention} {member.Mention} {member.Mention} COME TO ME**"
-                Await commandContext.RespondAsync(message)
+                Await commandContext.RespondAsync(message).ConfigureAwait(False)
+                Await commandContext.Member.SendMessageAsync("").ConfigureAwait(false)
             End If
         End Function
 
@@ -268,7 +463,7 @@ Namespace Classes.BotCommands.Commands
             If channel IsNot Nothing Then
                 If Not commandContext.User.IsBot Then
                     Dim query = remainingText
-                    Await channel.SendMessageAsync(query)
+                    Await channel.SendMessageAsync(query).ConfigureAwait(False)
                 End If
             End If
         End Function
@@ -290,13 +485,13 @@ Namespace Classes.BotCommands.Commands
 
                 Select Case actionToLower
                     Case "grant"
-                        Await targetMember.GrantRoleAsync(targetRole, $"Added by {commandContext.User.Username} ({commandContext.User.Id})")
-                        Await commandContext.RespondAsync($"{targetMember.DisplayName} has been granted the role {targetRole.Name}")
+                        Await targetMember.GrantRoleAsync(targetRole, $"Added by {commandContext.User.Username} ({commandContext.User.Id})").ConfigureAwait(False)
+                        Await commandContext.RespondAsync($"{targetMember.DisplayName} has been granted the role {targetRole.Name}").ConfigureAwait(False)
                     Case "revoke"
-                        Await targetMember.RevokeRoleAsync(targetRole, $"Revoked by {commandContext.User.Username} ({commandContext.User.Id})")
-                        Await commandContext.RespondAsync($"The role {targetRole.Name} has been revoked from {targetMember.DisplayName}")
+                        Await targetMember.RevokeRoleAsync(targetRole, $"Revoked by {commandContext.User.Username} ({commandContext.User.Id})").ConfigureAwait(False)
+                        Await commandContext.RespondAsync($"The role {targetRole.Name} has been revoked from {targetMember.DisplayName}").ConfigureAwait(False)
                     Case Else
-                        Await commandContext.RespondAsync("Invalid action. Please specify 'grant' or 'revoke'.")
+                        Await commandContext.RespondAsync("Invalid action. Please specify.ConfigureAwait(False) 'grant' or 'revoke'.").ConfigureAwait(False)
                 End Select
             End If
         End Function
@@ -314,10 +509,10 @@ Namespace Classes.BotCommands.Commands
         Public Async Function UserLastSpoke(commandContext As CommandContext, <Description("Represents a Discord member.")> member As DiscordMember) As Task
             If Not commandContext.IsBotBlackList() Then
                 Dim message As String
-                Dim success = Await UserLastMessageTracker.CheckDatabaseExistenceAsync()
+                Dim success = Await UserLastMessageTracker.CheckDatabaseExistenceAsync().ConfigureAwait(False)
 
                 If success Then
-                    Dim lastMessage = Await UserLastMessageTracker.GetLastMessageForMember(member.Username)
+                    Dim lastMessage = Await UserLastMessageTracker.GetLastMessageForMember(member.Username).ConfigureAwait(False)
 
                     If lastMessage IsNot Nothing Then
                         message = $"{member.Mention} was last seen in {MessageLinkUrl}{lastMessage.PreviousDiscordMessageUrl} on {lastMessage.DateTime} saying: {lastMessage.MessageContent}"
@@ -328,10 +523,65 @@ Namespace Classes.BotCommands.Commands
                     message = "Failed to create the database."
                 End If
 
-                Await commandContext.RespondAsync(message)
+                Await commandContext.RespondAsync(message).ConfigureAwait(False)
             End If
         End Function
 
+        ''' <summary>
+        ''' Saves or removes the invoking Discord member's birthday, or lists upcoming birthdays for the current guild.
+        ''' </summary>
+        ''' <param name="commandContext">Represents the context in which the birthday command is executed.</param>
+        ''' <param name="action">The birthday action to perform. Use <c>add</c>, <c>del</c>, or <c>list</c>. Omit it to display usage instructions.</param>
+        ''' <param name="birthday">The date of birth in <c>dd/MM/yyyy</c> format when adding a birthday. Omit it for <c>del</c> and <c>list</c>.</param>
+        ''' <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
+        <UsedImplicitly>
+        <Command("birthday"), Description("Save, remove, or list birthdays with .birthday add, .birthday del, or .birthday list.")>
+        <RequireGuild>
+        <SuppressMessage("StaticMembers", "CA1822:Mark members as static", Justification:="Avoiding marking members as static to prevent breaking commands.")>
+        Public Async Function ManageBirthdayAsync(commandContext As CommandContext, Optional action As String = "", Optional birthday As String = "") As Task
+            If commandContext.IsBotBlackList() Then
+                Return
+            End If
+
+            Dim response As String
+            Dim member = commandContext.Member
+
+            Try
+                Select Case action.ToLowerInvariant()
+                    Case "add"
+                        Dim birthDate As Date
+                        If Not Date.TryParseExact(birthday, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, birthDate) OrElse birthDate > Date.Today Then
+                            response = "Enter your date of birth as dd/MM/yyyy."
+                        ElseIf Await BirthdayRecords.AddBirthdayAsync(member.Id, member.DisplayName, birthDate).ConfigureAwait(False) Then
+                            response = "Your birthday has been saved."
+                        Else
+                            response = "You already have a birthday saved. Use .birthday del before adding another."
+                        End If
+                    Case "del"
+                        If birthday.Length <> 0 Then
+                            response = "Use .birthday del."
+                        ElseIf Await BirthdayRecords.DeleteBirthdayAsync(member.Id).ConfigureAwait(False) Then
+                            response = "Your birthday has been removed."
+                        Else
+                            response = "You don't have a birthday saved."
+                        End If
+                    Case "list"
+                        If birthday.Length <> 0 Then
+                            response = "Use .birthday list."
+                        Else
+                            Await BirthdayListPresenter.DisplayAsync(commandContext).ConfigureAwait(False)
+                            Return
+                        End If
+                    Case Else
+                        response = "Use .birthday add dd/MM/yyyy, .birthday del, or .birthday list."
+                End Select
+            Catch ex As Exception
+                Logger.WriteErrorToConsole("Failed to process a birthday command.", ex)
+                response = "I couldn't complete that birthday command. Try again later."
+            End Try
+
+            Await commandContext.RespondAsync(response).ConfigureAwait(False)
+        End Function
 
         ''' <summary>Saves a link to an image that can be associated with a user saved meme.</summary>
         ''' <param name="commandContext">Represents a context in which a command is executed.</param>
@@ -353,12 +603,12 @@ Namespace Classes.BotCommands.Commands
                     Dim message = commandContext.Message
                     Dim output = AddDiscordMeme.AddMeme(commandContext, remainingText)
 
-                    Await commandContext.Channel.DeleteMessageAsync(message)
-                    Await commandContext.RespondAsync(output)
+                    Await commandContext.Channel.DeleteMessageAsync(message).ConfigureAwait(False)
+                    Await commandContext.RespondAsync(output).ConfigureAwait(False)
                     Exit Function
 
                 Case "explain"
-                    Await commandContext.RespondAsync(ExplainDiscordMeme.GetLastMemeUsed())
+                    Await commandContext.RespondAsync(ExplainDiscordMeme.GetLastMemeUsed()).ConfigureAwait(False)
                     Exit Function
 
                 Case "create"
@@ -366,12 +616,12 @@ Namespace Classes.BotCommands.Commands
                         _createDiscordMeme = New CreateDiscordMeme
                     End If
 
-                    Dim image = Await CreateDiscordMeme.RequestImage(commandContext, remainingText)
+                    Dim image = Await CreateDiscordMeme.RequestImage(commandContext, remainingText).ConfigureAwait(False)
                     Dim channel = commandContext.Channel
 
-                    Await channel.DeleteMessageAsync(commandContext.Message)
-                    Await commandContext.RespondAsync(image)
-                    Await commandContext.RespondAsync(commandContext.Member.Mention)
+                    Await channel.DeleteMessageAsync(commandContext.Message).ConfigureAwait(False)
+                    Await commandContext.RespondAsync(image).ConfigureAwait(False)
+                    Await commandContext.RespondAsync(commandContext.Member.Mention).ConfigureAwait(False)
             End Select
         End Function
 
@@ -389,7 +639,44 @@ Namespace Classes.BotCommands.Commands
             Dim repostedLinks As IEnumerable(Of RepostedLinkInfo) = service.PopulateRepostedLinks()
             Dim repostedLinksText = String.Join(Environment.NewLine, repostedLinks.Select(Function(link) link.ToString()).ToArray())
 
-            Await commandContext.RespondAsync(repostedLinksText)
+            Await commandContext.RespondAsync(repostedLinksText).ConfigureAwait(False)
+        End Function
+
+        ''' <summary>
+        ''' Generates and posts the current analytics dashboard image to the channel.
+        ''' </summary>
+        ''' <param name="CommandContext">The DSharpPlus command context for the executing command.</param>
+        ''' <returns>A task representing the asynchronous operation.</returns>
+        <UsedImplicitly>
+        <Command("analytics"), Description("Generates and renders the current server analytics dashboard.")>
+        <Aliases("dashboard", "stats", "db")>
+        <SuppressMessage("StaticMembers", "CA1822:Mark members as static", Justification:="Avoiding marking members as static to prevent breaking commands.")>
+        Public Async Function ShowAnalyticsAsync(commandContext As CommandContext) As Task
+            Await CommandContext.TriggerTypingAsync().ConfigureAwait(False)
+
+            Dim errorMessage As String = Nothing
+
+            Try
+                Dim summary As AnalyticsSummaryDto = Await AnalyticsRepository.GetAnalyticsSummaryAsync().ConfigureAwait(False)
+
+                Using imageStream As Stream = Await AnalyticsImageBuilder.BuildAnalyticsImageStream(summary, commandContext.Client).ConfigureAwait(False)
+                    imageStream.Position = 0
+
+                    Await New DiscordMessageBuilder().
+                        WithContent("📊 **Current Analytics Overview**").
+                        AddFile("analytics_dashboard.png", imageStream).
+                        SendAsync(CommandContext.Channel).
+                        ConfigureAwait(False)
+                End Using
+
+            Catch ex As Exception
+                Logger.WriteErrorToConsole("Failed to execute analytics command", ex)
+                errorMessage = "❌ An error occurred while generating the analytics dashboard image."
+            End Try
+
+            If errorMessage IsNot Nothing Then
+                Await CommandContext.RespondAsync(errorMessage).ConfigureAwait(False)
+            End If
         End Function
 
         ''' <summary>
@@ -405,16 +692,15 @@ Namespace Classes.BotCommands.Commands
         Public Async Function DisplayLeaderboardAsync(commandContext As CommandContext, Optional topN As String = "3", <RemainingText, Description("")> Optional remainingText As String = "") As Task
             Dim numTopN As Integer
             If Not IsValidInput(topN, remainingText, numTopN) Then
-                Await commandContext.RespondAsync("Please provide a valid number between 1 and 1000 for the number of top results to return, or '-1' to return all results.")
+                Await commandContext.RespondAsync("Please provide a valid number between 1 and 1000 for the number of top results to return, or.ConfigureAwait(False) '-1' to return all results.").ConfigureAwait(False)
                 Return
             End If
 
-            Dim logic As New LeaderboardLogic()
-            Dim embed = Await logic.GenerateLeaderboardAsync(numTopN)
+            Dim embed = Await LeaderboardLogic.GenerateLeaderboardAsync(numTopN).ConfigureAwait(False)
             If embed IsNot Nothing Then
-                Await commandContext.RespondAsync(embed:=embed)
+                Await commandContext.RespondAsync(embed:=embed).ConfigureAwait(False)
             Else
-                Await commandContext.RespondAsync("The leaderboard could not be generated. The data file might be missing.")
+                Await commandContext.RespondAsync("The leaderboard could not be generated. The data file might be missing.").ConfigureAwait(False)
             End If
         End Function
 
@@ -437,4 +723,5 @@ Namespace Classes.BotCommands.Commands
         End Function
     End Class
 End Namespace
+
 

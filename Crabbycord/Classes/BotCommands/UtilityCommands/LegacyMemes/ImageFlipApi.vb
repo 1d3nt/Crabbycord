@@ -33,24 +33,6 @@ Namespace Classes.BotCommands.UtilityCommands.LegacyMemes
         Private Const CreatePostData As String = "template_id={0}&text0={1}&text1={2}&username={3}&password={4}"
 
         ''' <summary>
-        ''' The number of seconds that the HTTP request will wait for a response from the server
-        ''' before throwing a Timeout exception. Default is 30 seconds.
-        ''' </summary>
-        Private Const TimeoutSeconds As Integer = 30
-
-        ''' <summary>
-        ''' The HTTP Status Code (ex. 200, 404) returned by the most recent server request.
-        ''' </summary>
-        ''' <remarks></remarks>
-        Friend LastStatusCode As HttpStatusCode?
-
-        ''' <summary>
-        ''' Details about the last error experienced. The InnerException may contain more information as well.
-        ''' </summary>
-        ''' <remarks></remarks>
-        Friend LastError As Exception
-
-        ''' <summary>
         ''' A template ID as returned by the get_memes response. Any ID that was ever returned from the get_memes response should work for this parameter.
         ''' </summary>
         Private ReadOnly _templateId As String
@@ -71,9 +53,21 @@ Namespace Classes.BotCommands.UtilityCommands.LegacyMemes
         Private ReadOnly _apiKey As String
 
         ''' <summary>
-        ''' An instance of HttpClient for making HTTP requests.
+        ''' Gets or sets the last error message encountered by the application.
         ''' </summary>
-        Private ReadOnly _httpClient As HttpClient
+        ''' <remarks>
+        ''' This property is used to store the most recent error message for debugging or logging purposes.
+        ''' </remarks>
+        Private Shared Property LastError As String
+
+        ''' <summary>
+        ''' Gets or sets the last HTTP status code encountered by the application.
+        ''' </summary>
+        ''' <remarks>
+        ''' This property is used to store the most recent HTTP status code for debugging or logging purposes.
+        ''' </remarks>
+        Private Shared Property LastStatusCode As HttpStatusCode
+
 
         ''' <summary>
         ''' Creates a new instance of the <see cref="ImageFlapApi"/> class.
@@ -87,8 +81,6 @@ Namespace Classes.BotCommands.UtilityCommands.LegacyMemes
             _templateId = templateId
             _topText = topText
             _bottomText = bottomText
-            _httpClient = New HttpClient()
-            _httpClient.Timeout = TimeSpan.FromSeconds(TimeoutSeconds)
         End Sub
 
         ''' <summary>
@@ -102,24 +94,27 @@ Namespace Classes.BotCommands.UtilityCommands.LegacyMemes
         Friend Async Function TryCreateImage() As Task(Of ImageFlipResponse)
             Dim createUri As Uri = GetAbsoluteUri(CreateHref)
             If createUri Is Nothing Then
-                Return Nothing ' Oh my, what in the name of dave?
+                Return Nothing ' Oh my, what in the world of Dave?
             End If
+            
             Dim createPostDataFormatted = FormatCreatePostData()
-            Dim createPostDataBuffer As New StringContent(createPostDataFormatted, Encoding.ASCII, "application/x-www-form-urlencoded")
-            Try
-                Using createResponse As HttpResponseMessage = Await _httpClient.PostAsync(createUri, createPostDataBuffer)
-                    createResponse.EnsureSuccessStatusCode()
-                    LastStatusCode = createResponse.StatusCode
-                    Dim payload As String = Await createResponse.Content.ReadAsStringAsync()
-                    Return JsonConvert.DeserializeObject(Of ImageFlipResponse)(payload)
-                End Using
-            Catch ex As HttpRequestException
-                HandleException(createUri, ex)
-                Return Nothing
-            Catch ex As Exception
-                HandleException(createUri, ex)
-                Return Nothing
-            End Try
+            
+            Using createPostDataBuffer As New StringContent(createPostDataFormatted, Encoding.ASCII, "application/x-www-form-urlencoded")
+                Try
+                    Using createResponse As HttpResponseMessage = Await BotHttpClient.Instance.PostAsync(createUri, createPostDataBuffer).ConfigureAwait(False)
+                        createResponse.EnsureSuccessStatusCode()
+                        
+                        Dim payload As String = Await createResponse.Content.ReadAsStringAsync().ConfigureAwait(False)
+                        Return JsonConvert.DeserializeObject(Of ImageFlipResponse)(payload)
+                    End Using
+                Catch ex As HttpRequestException
+                    HandleException(createUri, ex)
+                    Return Nothing
+                Catch ex As Exception
+                    HandleException(createUri, ex)
+                    Return Nothing
+                End Try
+            End Using
         End Function
 
         ''' <summary>
@@ -127,16 +122,14 @@ Namespace Classes.BotCommands.UtilityCommands.LegacyMemes
         ''' </summary>
         ''' <param name="relativePath">The relative path.</param>
         ''' <returns>An absolute URI if successful; otherwise, <c>Nothing</c>.</returns>
-        Private Function GetAbsoluteUri(relativePath As String) As Uri
+        Private Shared Function GetAbsoluteUri(relativePath As String) As Uri
             Dim baseUri As Uri = Nothing
             If Not Uri.TryCreate(ImageFlipApiUrl, UriKind.RelativeOrAbsolute, baseUri) Then
-                LastError = New UriFormatException($"The URI string '{ImageFlipApiUrl}' is invalid.")
                 Return Nothing
             End If
 
             Dim absoluteUri As Uri = Nothing
             If Not Uri.TryCreate(baseUri, relativePath, absoluteUri) Then
-                LastError = New UriFormatException($"The relative URI string '{relativePath}' is invalid.")
                 Return Nothing
             End If
             Return absoluteUri
@@ -160,9 +153,19 @@ Namespace Classes.BotCommands.UtilityCommands.LegacyMemes
         ''' </summary>
         ''' <param name="uri">The URI that caused the exception.</param>
         ''' <param name="ex">The exception that was thrown.</param>
-        Private Sub HandleException(uri As Uri, ex As Exception)
-            LastError = New Exception($"Failed to process response from '{uri}'. See InnerException for more details.", ex)
-            LastStatusCode = Nothing
+        Private Shared Sub HandleException(uri As Uri, ex As Exception)
+            Logger.WriteLogToConsole($"Exception occurred while accessing URI: {uri}")
+            Logger.WriteLogToConsole($"Exception Message: {ex.Message}")
+            Logger.WriteLogToConsole($"Stack Trace: {ex.StackTrace}")
+
+            LastError = ex.Message
+            Dim httpEx = TryCast(ex, HttpRequestException)
+
+            If httpEx IsNot Nothing AndAlso httpEx.StatusCode.HasValue Then
+                LastStatusCode = httpEx.StatusCode.Value
+            Else
+                LastStatusCode = HttpStatusCode.InternalServerError
+            End If
         End Sub
     End Class
 End Namespace

@@ -26,7 +26,7 @@ Namespace Classes.ApplicationFileSystem
         ''' <summary>
         ''' Creates a directory in the default application deployment location.
         ''' </summary>
-        Friend Function CreateDirectories() As Boolean Implements IDirectory.Create
+        Friend Function Create() As Boolean Implements IDirectory.Create
             Try
                 CreateDirectory(GetAppDataPath)
                 If CreatedAppDataPath Then

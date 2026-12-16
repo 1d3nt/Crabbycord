@@ -67,7 +67,6 @@
                 {"Highest Role:", highest}
             }
         End Function
-
         ''' <summary>
         ''' Gets the roles of the Discord member.
         ''' </summary>
@@ -78,7 +77,6 @@
             roles.Add("@everyone")
             Return roles
         End Function
-
         ''' <summary>
         ''' Builds the embed for the Discord member.
         ''' </summary>

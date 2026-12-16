@@ -5,7 +5,7 @@
     ''' <remarks>
     ''' This class allows validating if the bot secrets have been loaded successfully.
     ''' </remarks>
-    Friend Class BotSecretsValidator
+    Friend MustInherit Class BotSecretsValidator
 
         ''' <summary>
         ''' Checks if the bot secrets have been loaded successfully.
@@ -14,7 +14,7 @@
         ''' A task representing the asynchronous operation. The task result indicates whether the bot secrets have been loaded successfully.
         ''' </returns>
         Public Shared Async Function HasLoadedBotSecrets() As Task(Of Boolean)
-            Dim botConfig As BotConfiguration = Await BotSecretsReader.GetBotSecrets()
+            Dim botConfig As BotConfiguration = Await BotSecretsReader.GetBotSecrets().ConfigureAwait(false)
             Return ValidateBotSecrets(botConfig)
         End Function
 

@@ -3,7 +3,7 @@
     ''' <summary>
     ''' Provides functionality to generate random response delays.
     ''' </summary>
-    Friend Class ResponseDelayGenerator
+    Friend MustInherit Class ResponseDelayGenerator
 
         ''' <summary>
         ''' Represents a pseudo-random number generator.

@@ -1,19 +1,7 @@
 ﻿Namespace Classes.Extensions
 
-    ''' <summary>
-    ''' Provides a collection of extension methods designed to enhance the functionality of 
-    ''' the <see cref="IEnumerable(Of DiscordRole)"/> interface and other related types 
-    ''' within the Discord bot context.
-    ''' </summary>
-    ''' <remarks>
-    ''' This module includes utility methods for checking user roles, permissions, and 
-    ''' ownership status within a Discord guild. These methods are intended to simplify 
-    ''' common operations related to user and role management in the bot's functionality.
-    ''' 
-    ''' The methods in this module are marked as <b>Friend</b> to restrict their usage 
-    ''' to the current assembly, ensuring encapsulation and preventing external access.
-    ''' </remarks>
-    Friend Module AdminExtensions
+    ''' <summary>Contains methods that extend the <see cref="IEnumerable(Of DiscordRole)"/> interface.</summary>
+    Public Module AdminExtensions
 
         ''' <summary>
         ''' The lead programmers identification number.
@@ -26,12 +14,8 @@
         ''' </summary>
         ''' <param name="commandContext">Represents the context in which a command is executed.</param>
         ''' <returns>True if the user is the owner of the guild; otherwise, false.</returns>
-        ''' <remarks>
-        ''' This method is marked with <see cref="UsedImplicitlyAttribute"/> because it is not currently being used,
-        ''' but is included for completeness and potential future use.
-        ''' </remarks>
-        <Extension, UsedImplicitly>
-        Friend Function IsOwner(commandContext As CommandContext) As Boolean
+        <Extension>
+        Private Function IsOwner(commandContext As CommandContext) As Boolean
             Return commandContext.User.Id = commandContext.Guild.Owner.Id
         End Function
 
@@ -40,12 +24,8 @@
         ''' </summary>
         ''' <param name="interactionContext">Represents the context in which the slash command is executed.</param>
         ''' <returns>True if the user is the owner of the guild; otherwise, false.</returns>
-        ''' <remarks>
-        ''' This method is marked with <see cref="UsedImplicitlyAttribute"/> because it is not currently being used,
-        ''' but is included for completeness and potential future use.
-        ''' </remarks>
-        <Extension, UsedImplicitly>
-        Friend Function IsOwner(interactionContext As InteractionContext) As Boolean
+        <Extension>
+        Private Function IsOwner(interactionContext As InteractionContext) As Boolean
             Return interactionContext.User.Id = interactionContext.Guild.Owner.Id
         End Function
 
@@ -57,7 +37,7 @@
         ''' <param name="roles">Represents a Discord role to which users can be assigned.</param>
         ''' <returns><b>True</b> if the user has the admin permission, otherwise <b>False</b>.</returns>
         <Extension, UsedImplicitly>
-        Friend Function IsAdmin(roles As IEnumerable(Of DiscordRole)) As Boolean
+        Public Function IsAdmin(roles As IEnumerable(Of DiscordRole)) As Boolean
             Return roles.Any(Function(role) role.CheckPermission(Permissions.Administrator) = PermissionLevel.Allowed)
         End Function
 
@@ -67,7 +47,7 @@
         ''' <param name="commandContext">Represents a context in which a command is executed.</param>
         ''' <returns><b>True</b> if the user is blacklisted, otherwise <b>False</b>.</returns>
         <Extension>
-        Friend Function IsBotBlackList(commandContext As CommandContext) As Boolean
+        Public Function IsBotBlackList(commandContext As CommandContext) As Boolean
             Return commandContext.Member.Roles.Any(Function(r) r.Name = "BotBlackList")
         End Function
 
@@ -77,7 +57,7 @@
         ''' <param name="discordMember">Represents a Discord member.</param>
         ''' <returns><b>True</b> if the user is blacklisted, otherwise <b>False</b>.</returns>
         <Extension>
-        Friend Function IsBotBlackList(discordMember As DiscordMember) As Boolean
+        Public Function IsBotBlackList(discordMember As DiscordMember) As Boolean
             Return discordMember.Roles.Any(Function(r) r.Name = "BotBlackList")
         End Function
 
@@ -87,7 +67,7 @@
         ''' <param name="interactionContext">Represents the context in which the slash command is executed.</param>
         ''' <returns><b>True</b> if the user is blacklisted, otherwise <b>False</b>.</returns>
         <Extension>
-        Friend Function IsBotBlackList(interactionContext As InteractionContext) As Boolean
+        Public Function IsBotBlackList(interactionContext As InteractionContext) As Boolean
             Return interactionContext.Member.Roles.Any(Function(r) r.Name = "BotBlackList")
         End Function
 
@@ -100,9 +80,12 @@
         ''' This method evaluates whether the specified user has the necessary permissions to execute bot commands.
         ''' The user's permissions are determined based on various factors such as roles and ownership status.
         ''' If the user is the owner or their role is not in the "BotBlackList" role, they are considered authorized.
+        ''' <para/>
+        ''' Note: This administrative extension is currently bypassed in the active command pipeline but is preserved for future automated permission-gating systems.
         ''' </remarks>
         <Extension>
-        Friend Function IsAuthorizedForBotCommands(discordMember As DiscordMember) As Boolean
+        <UsedImplicitly>
+        Public Function IsAuthorizedForBotCommands(discordMember As DiscordMember) As Boolean
             Dim role = discordMember.Roles.Any(Function(r) r.Name = "BotBlackList")
             Return discordMember.IsOwner() OrElse discordMember.Id = MLeadArchitect OrElse Not role
         End Function
@@ -114,7 +97,7 @@
         ''' <param name="commandContext">The context of the command being executed.</param>
         ''' <returns>True if the command should proceed; otherwise, false.</returns>
         <Extension>
-        Friend Function IsBotCreatorOrGuildOwner(commandContext As CommandContext) As Boolean
+        Public Function IsBotCreatorOrGuildOwner(commandContext As CommandContext) As Boolean
             Return commandContext.IsOwner() OrElse commandContext.User.Id = MLeadArchitect
         End Function
 
@@ -125,8 +108,8 @@
         ''' <param name="discordMember">Represents a Discord member.</param>
         ''' <returns>True if the command should proceed; otherwise, false.</returns>
         <Extension>
-        Friend Function IsBotCreatorOrGuildOwner(discordMember As DiscordMember) As Boolean
-            Return discordMember.IsOwner OrElse discordMember.Id = MLeadArchitect
+        Public Function IsBotCreatorOrGuildOwner(discordMember As DiscordMember) As Boolean
+            Return discordMember.IsOwner orelse discordMember.Id = MLeadArchitect
         End Function
 
         ''' <summary>
@@ -136,7 +119,7 @@
         ''' <param name="interactionContext">Represents the context in which the slash command is executed.</param>
         ''' <returns>True if the command should proceed; otherwise, false.</returns>
         <Extension>
-        Friend Function IsBotCreatorOrGuildOwner(interactionContext As InteractionContext) As Boolean
+        Public Function IsBotCreatorOrGuildOwner(interactionContext As InteractionContext) As Boolean
             Return interactionContext.IsOwner() OrElse interactionContext.User.Id = MLeadArchitect
         End Function
 
@@ -146,7 +129,7 @@
         ''' <param name="discordMember">Represents a Discord member.</param>
         ''' <returns>True if the member has limited powers, otherwise False.</returns>
         <Extension>
-        Friend Function IsLimitedPowerMember(discordMember As DiscordMember) As Boolean
+        Public Function IsLimitedPowerMember(discordMember As DiscordMember) As Boolean
             Return discordMember.Roles.Any(Function(r) r.Name = "BotOP")
         End Function
 
@@ -156,7 +139,7 @@
         ''' <param name="commandContext">Represents the context in which a command is executed.</param>
         ''' <returns><b>True</b> if the member has limited powers, otherwise <b>False</b>.</returns>
         <Extension>
-        Friend Function IsLimitedPowerMember(commandContext As CommandContext) As Boolean
+        Public Function IsLimitedPowerMember(commandContext As CommandContext) As Boolean
             Return commandContext.Member.Roles.Any(Function(r) r.Name = "BotOP")
         End Function
 
@@ -166,7 +149,7 @@
         ''' <param name="interactionContext">Represents the context in which the slash command is executed.</param>
         ''' <returns><b>True</b> if the member has limited powers, otherwise <b>False</b>.</returns>
         <Extension>
-        Friend Function IsLimitedPowerMember(interactionContext As InteractionContext) As Boolean
+        Public Function IsLimitedPowerMember(interactionContext As InteractionContext) As Boolean
             Return interactionContext.Member.Roles.Any(Function(r) r.Name = "BotOP")
         End Function
     End Module

@@ -45,7 +45,7 @@ Namespace Classes.CuttlyApi
         ''' <param name="longUrl">The long URL to be shortened.</param>
         ''' <returns>A task representing the asynchronous operation. The task result is a <see cref="ShortenedUrlResult"/>.</returns>
         Friend Async Function ShortenUrlAndCheckStatus(longUrl As String) As Task(Of ShortenedUrlResult)
-            Dim response = Await ShortenUrlAsync(longUrl)
+            Dim response = Await ShortenUrlAsync(longUrl).ConfigureAwait(False)
 
             If response?.Url IsNot Nothing Then
                 Return CreateShortenedUrlResult(response.Url)
@@ -111,20 +111,31 @@ Namespace Classes.CuttlyApi
         ''' Shortens a URL using the Cutt.ly API.
         ''' </summary>
         ''' <param name="longUrl">The long URL to be shortened.</param>
-        ''' <returns>A <see cref="CuttlyResponse"/> object representing the response from the Cutt.ly API.</returns>
+        ''' <returns>
+        ''' A <see cref="Task(Of CuttlyResponse)"/> representing the asynchronous operation.
+        ''' The task result contains a <see cref="CuttlyResponse"/> object representing the response from the Cutt.ly API 
+        ''' if the request is successful; otherwise, <c>Nothing</c>.
+        ''' </returns>
+        ''' <remarks>
+        ''' This method constructs a request URL using the provided long URL and the Cutt.ly API key. 
+        ''' It sends an HTTP GET request to the Cutt.ly API using the <see cref="BotHttpClient"/> singleton instance. 
+        ''' If the request is successful, the response is deserialized into a <see cref="CuttlyResponse"/> object. 
+        ''' Any exceptions that occur during the process are logged using the <see cref="ErrorUtils.HandleExceptionMessage"/> method.
+        ''' </remarks>
         Private Async Function ShortenUrlAsync(longUrl As String) As Task(Of CuttlyResponse)
             Dim encodedUrl = WebUtility.UrlEncode(longUrl)
             Dim requestUrl = $"{BaseUrl}{_apiKey}&short={encodedUrl}"
 
             Try
-                Using client As New HttpClient()
-                    Dim response As HttpResponseMessage = Await client.GetAsync(requestUrl)
-                    Dim responseContent = Await response.Content.ReadAsStringAsync()
+                Using request As New HttpRequestMessage(HttpMethod.Get, requestUrl)
+                    Using response As HttpResponseMessage = Await BotHttpClient.Instance.SendAsync(request).ConfigureAwait(False)
+                        Dim responseContent = Await response.Content.ReadAsStringAsync().ConfigureAwait(False)
 
-                    If response.IsSuccessStatusCode Then
-                        Dim cuttlyResponse = JsonConvert.DeserializeObject(Of CuttlyResponse)(responseContent)
-                        Return cuttlyResponse
-                    End If
+                        If response.IsSuccessStatusCode Then
+                            Dim cuttlyResponse = JsonConvert.DeserializeObject(Of CuttlyResponse)(responseContent)
+                            Return cuttlyResponse
+                        End If
+                    End Using
                 End Using
             Catch ex As Exception
                 ErrorUtils.HandleExceptionMessage("CuttlyApiClient", "ShortenUrlAsync", Nothing, longUrl, ex)

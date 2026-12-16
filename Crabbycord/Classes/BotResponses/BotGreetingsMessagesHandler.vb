@@ -3,7 +3,7 @@
     ''' <summary>
     ''' Handles greetings messages when the bot is mentioned.
     ''' </summary>
-    Friend Class BotGreetingsMessagesHandler
+    Friend MustInherit Class BotGreetingsMessagesHandler
 
         ''' <summary>
         ''' Sends a random greeting message to the specified Discord channel.

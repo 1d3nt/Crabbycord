@@ -3,7 +3,7 @@
     ''' <summary>
     ''' Represents data related to a Discord interaction, including the member, channel, and message.
     ''' </summary>
-    Friend Class DiscordInteractionData
+    Friend Class BotInteractionContext
 
         ''' <summary>
         ''' Gets or sets the Discord channel where the interaction occurred.

@@ -1,10 +1,12 @@
-﻿Imports Serilog
-Imports Microsoft.Extensions.Logging
 Imports Crabbycord.Classes.BotOutput
 Imports Crabbycord.Classes.BotOutput.TellServiceHandler
+Imports Crabbycord.Classes.BotOutput.UserLastMessageHandler
+Imports Crabbycord.Classes.BotOutput.UserStatsHandler
 Imports Crabbycord.Classes.BotResponses
 Imports Crabbycord.Classes.DiscordMembers.Classes
 Imports Crabbycord.Classes.DiscordMembers.GuildManager
+Imports Microsoft.Extensions.Logging
+Imports Serilog
 
 Namespace Classes.BotConnection
 
@@ -54,7 +56,7 @@ Namespace Classes.BotConnection
     ''' Note:
     ''' Due to the critical role of this class as the core of the bot, it is intentionally over-documented to provide clear insights into its functionality and operation.
     ''' </summary>
-    Friend Class BotInstance
+    Friend MustInherit Class BotInstance
 
 #Region " Instance Variables "
         ''' <summary>
@@ -76,6 +78,12 @@ Namespace Classes.BotConnection
         ''' ID of the debug channel.
         ''' </summary>
         Private Const DebugChannelId As ULong = 1116857211218575492
+
+        ''' <summary>
+        ''' Represents the unique Discord channel snowflake identifier for the word count bot channel.
+        ''' Used to exclude automated word count messages from analytics reporting.
+        ''' </summary>
+        Private Const WordCountBotChannelId As ULong = 1548619772692926585UL
 
         ''' <summary>
         ''' Represents the error message when MGuild is null and needs to be initialized.
@@ -329,7 +337,8 @@ Namespace Classes.BotConnection
         ''' <param name="e">Represents arguments for Guild​Created event.</param>
         Private Shared Async Function HandleGuildAvailable(sender As DiscordClient, e As GuildCreateEventArgs) As Task
             MGuild = e.Guild
-            _guildMemberInfo = Await CreateGuildMembersFile(e.Guild.Id)
+            BirthdaysHandler.BirthdayAnnouncements.Start()
+            _guildMemberInfo = Await CreateGuildMembersFile(e.Guild.Id).ConfigureAwait(False)
             Dim ownerDisplayName = GetOwnerDisplayName(MGuild.Owner.Id)
             Dim membersDisplayNames = GetMembersDisplayNames(MGuild.Owner.Id, ownerDisplayName)
             Dim responseBuilderGuildAvailable = $"GuildInfo: [{e.Guild.Name}] [Channels: {e.Guild.Channels.Count}] [Member: {_guildMemberInfo.Count()}]"
@@ -383,11 +392,10 @@ Namespace Classes.BotConnection
         ''' Notifies the console the client has resumed its session.
         ''' </summary>
         ''' <param name="e">Represents arguments for ReadyEventArgs event.</param>
-        Private Shared Function HandleClientResumed(sender As DiscordClient, e As ReadyEventArgs) As Task
+        Private Shared Async Function HandleClientResumed(sender As DiscordClient, e As ReadyEventArgs) As Task
             Const responseBuilderClientResumed = "The bot session has successfully resumed after reconnecting to Discord."
-            BotConnectedHandler.HandleReconnectionAsync()
+            Await BotConnectedHandler.HandleReconnectionAsync().ConfigureAwait(False)
             sender.Logger.LogInformation(BotEventId, responseBuilderClientResumed)
-            Return Task.CompletedTask
         End Function
 
         ''' <summary>
@@ -402,7 +410,7 @@ Namespace Classes.BotConnection
         ''' </remarks>
         Private Shared Function HandleMessageCreate(sender As DiscordClient, e As MessageCreateEventArgs) As Task
             Try
-                ProcessMessageCreation(e)
+                ProcessMessageCreation(sender, e)
             Catch ex As Exception
                 HandleMessageCreationError(e, ex)
             End Try
@@ -414,13 +422,14 @@ Namespace Classes.BotConnection
         ''' <summary>
         ''' Processes the creation of a message.
         ''' </summary>
+        ''' <param name="sender">The Discord client instance triggering the event.</param>
         ''' <param name="e">The arguments for the MessageCreateEventArgs event.</param>
-        Private Shared Sub ProcessMessageCreation(e As MessageCreateEventArgs)
+        Private Shared Sub ProcessMessageCreation(sender As DiscordClient, e As MessageCreateEventArgs)
             Dim responseBuilderMessageCreate = String.Format(LogFormat, "Message".PadRight(15), MGuild.Name, e.Channel.Name, e.Author.Username, e.Author.Id.ToString(), e.Message.Content)
-            Dim isNotPrivateChannel As Boolean = e.Channel.Id <> PrivateChannel AndAlso e.Channel.Id <> PrivatePlexChannel AndAlso e.Channel.Id <> DebugChannelId
+            Dim isNotPrivateChannel As Boolean = e.Channel.Id <> PrivateChannel AndAlso e.Channel.Id <> PrivatePlexChannel AndAlso e.Channel.Id <> DebugChannelId AndAlso e.Channel.Id <> WordCountBotChannelId
             Dim isNotBot As Boolean = Not e.Author.IsBot
             If isNotPrivateChannel AndAlso isNotBot Then
-                ProcessUserCreateMessages(e)
+                ProcessUserCreateMessages(sender, e)
             End If
 
             If e.Message.Attachments IsNot Nothing AndAlso e.Message.Attachments.Count > 0 Then
@@ -436,17 +445,18 @@ Namespace Classes.BotConnection
         ''' Processes user create messages.
         ''' </summary>
         ''' <param name="e">The arguments for the MessageCreateEventArgs event.</param>
-        Private Shared Async Sub ProcessUserCreateMessages(e As MessageCreateEventArgs)
-            Await TellMessageRetrieverService.ProcessIncomingDiscordMessage(e)
+        Private Shared Async Sub ProcessUserCreateMessages(sender As DiscordClient, e As MessageCreateEventArgs)
+            Await TellMessageRetrieverService.ProcessIncomingDiscordMessage(e).ConfigureAwait(False)
 
             OutputManager.MessageCreateManager(e)
             EmojiUserManager.CheckEmojiUser(e)
 
             If ShouldShortenLinks Then
-                Await LongUrlDetector.AnalyzeMessageForLongUrl(e)
+                Await LongUrlDetector.AnalyzeMessageForLongUrl(e).ConfigureAwait(False)
             End If
 
-            Await UserLastMessageTracker.InsertMessageIntoDatabase(e)
+            Await UserLastMessageTracker.InsertMessageIntoDatabase(e).ConfigureAwait(False)
+            Await Analytics.AnalyticsProcessor.ProcessMessageAsync(sender, e).ConfigureAwait(False)
         End Sub
 
         ' ReSharper disable once VBWarnings::BC42309
@@ -494,6 +504,7 @@ Namespace Classes.BotConnection
         End Function
 
 #Region " Message Delete "
+
         ''' <summary>
         ''' Processes a message deletion event.
         ''' </summary>
@@ -599,6 +610,90 @@ Namespace Classes.BotConnection
 #End Region ' Message Delete
 
         ''' <summary>
+        ''' Handles the addition of a message reaction, including processing analytics and error handling.
+        ''' </summary>
+        ''' <param name="sender">The Discord client where the reaction was added.</param>
+        ''' <param name="e">The arguments for the MessageReactionAddEventArgs event.</param>
+        ''' <returns>A completed task.</returns>
+        Private Shared Function HandleMessageReactionAdd(sender As DiscordClient, e As MessageReactionAddEventArgs) As Task
+            Try
+                ProcessMessageReactionAdd(e)
+            Catch ex As Exception
+                HandleMessageReactionAddError(e, ex)
+            End Try
+            Return Task.CompletedTask
+        End Function
+
+#Region " Reaction Events "
+
+        ''' <summary>
+        ''' Processes the addition of a message reaction.
+        ''' </summary>
+        ''' <param name="e">The arguments for the MessageReactionAddEventArgs event.</param>
+        Private Shared Sub ProcessMessageReactionAdd(e As MessageReactionAddEventArgs)
+            If IsPrivateChannel(e.Channel.Id) Then
+                Exit Sub
+            End If
+
+            If Not e.User.IsBot Then
+                ProcessUserReactionAddMessages(e)
+            End If
+
+            Dim reactionBuilder = String.Format(LogFormat, "Reaction Add".PadRight(15), MGuild.Name, e.Channel.Name, e.User.Username, e.User.Id.ToString(), e.Emoji.Name)
+            LogMessage(DiscordClientLogger, reactionBuilder)
+        End Sub
+
+        ''' <summary>
+        ''' Processes user reaction add messages and analytics.
+        ''' </summary>
+        ''' <param name="e">The arguments for the MessageReactionAddEventArgs event.</param>
+        Private Shared Async Sub ProcessUserReactionAddMessages(e As MessageReactionAddEventArgs)
+            Await Analytics.AnalyticsProcessor.ProcessReactionAsync(e).ConfigureAwait(False)
+        End Sub
+
+        ''' <summary>
+        ''' Displays information on the removed message reaction.
+        ''' </summary>
+        ''' <param name="e">Represents arguments for MessageReactionRemoveEventArgs event.</param>
+        Private Shared Function HandleMessageReactionRemove(sender As DiscordClient, e As MessageReactionRemoveEventArgs) As Task
+            Dim responseBuilderMessageReactionRemove = If(e.Message.Content Is Nothing,
+                                                          String.Format(NoMessageCachedTemplate, "Reacted".PadRight(15), e.Channel.Name),
+                                                          String.Format(LogFormat, "Reacted".PadRight(15), MGuild.Name, e.Channel.Name, e.User.Username, e.User.Id.ToString(), e.Emoji.GetDiscordName()))
+
+            LogMessage(DiscordClientLogger, responseBuilderMessageReactionRemove)
+            Return Task.CompletedTask
+        End Function
+
+        ' ReSharper disable once VBWarnings::BC42309
+        ''' <summary>
+        ''' Handles any errors that occur during the addition of a message reaction.
+        ''' </summary>
+        ''' <param name="e">The arguments for the <see cref="MessageReactionAddEventArgs"/> event.</param>
+        ''' <param name="ex">The exception that was thrown.</param>
+        ''' <remarks>
+        ''' This method handles errors that occur during the processing of a message reaction add event.
+        ''' It constructs an <see cref="ErrorDetails"/> object to encapsulate the error information, including the 
+        ''' class name, method name, exception details, error message, and additional context about 
+        ''' the message, emoji, and channel involved in the event.
+        ''' Unlike some other methods, this method directly calls the <see cref="ReportIssue(ErrorDetails)"/> 
+        ''' method with the created <see cref="ErrorDetails"/> object and does not use the 
+        ''' <see cref="ErrorUtils.HandleExceptionMessage"/> method for error reporting. This approach is chosen to 
+        ''' provide detailed and specific error reporting for message reaction add errors.
+        ''' </remarks>
+        Private Shared Sub HandleMessageReactionAddError(e As MessageReactionAddEventArgs, ex As Exception)
+            Dim errorDetails As New ErrorDetails() With {
+                    .ClassName = "BotInstance",
+                    .MethodName = "HandleMessageReactionAddError",
+                    .Exception = ex,
+                    .ErrorMessage = $"An error occurred while processing the message reaction add event for Message ID: {e.Message.Id}",
+                    .AdditionalInfo = $"Channel ID: {e.Channel.Id}, User ID: {e.User.Id}, Emoji: {e.Emoji.Name}"
+                    }
+
+            ReportIssue(errorDetails)
+        End Sub
+#End Region ' Reaction events
+
+        ''' <summary>
         ''' Displays information on the update message.
         ''' </summary>
         ''' <param name="e">Represents arguments for MessageUpdateEventArgs event.</param>
@@ -616,61 +711,39 @@ Namespace Classes.BotConnection
         End Function
 
         ''' <summary>
-        ''' Displays information on the message reaction.
-        ''' </summary>
-        ''' <param name="e">Represents arguments for MessageReactionAddEventArgs event.</param>
-        Private Shared Function HandleMessageReactionAdd(sender As DiscordClient, e As MessageReactionAddEventArgs) As Task
-            Dim responseBuilderMessageReactionAdd = If(e.Message.Content Is Nothing,
-                                                       String.Format(NoMessageCachedTemplate, "Reacted".PadRight(15), e.Channel.Name),
-                                                       String.Format(LogFormat, "Reacted".PadRight(15), MGuild.Name, e.Channel.Name, e.User.Username, e.User.Id.ToString(), e.Emoji.GetDiscordName()))
-
-            LogMessage(DiscordClientLogger, responseBuilderMessageReactionAdd)
-            Return Task.CompletedTask
-        End Function
-
-        ''' <summary>
-        ''' Displays information on the removed message reaction.
-        ''' </summary>
-        ''' <param name="e">Represents arguments for MessageReactionRemoveEventArgs event.</param>
-        Private Shared Function HandleMessageReactionRemove(sender As DiscordClient, e As MessageReactionRemoveEventArgs) As Task
-            Dim responseBuilderMessageReactionRemove = If(e.Message.Content Is Nothing,
-                                                          String.Format(NoMessageCachedTemplate, "Reacted".PadRight(15), e.Channel.Name),
-                                                          String.Format(LogFormat, "Reacted".PadRight(15), MGuild.Name, e.Channel.Name, e.User.Username, e.User.Id.ToString(), e.Emoji.GetDiscordName()))
-
-            LogMessage(DiscordClientLogger, responseBuilderMessageReactionRemove)
-            Return Task.CompletedTask
-        End Function
-
-        ''' <summary>
         ''' Displays information that a command was executed successfully. 
         ''' </summary>
         ''' <param name="e">Represents arguments for Command​Executed event.</param>
         Private Shared Function HandleCommandsCommandExecuted(sender As CommandsNextExtension, e As CommandExecutionEventArgs) As Task
-            Dim responseBuilderCommandsCommandExecuted = String.Format(LogFormat, "Executed".PadRight(15), MGuild.Name, e.Context.Channel.Name, e.Context.User.Username, e.Context.User.Id.ToString(), e.Command.Name)
+            If sender.Client.Logger.IsEnabled(LogLevel.Information) Then
+                Dim responseBuilderCommandsCommandExecuted = String.Format(LogFormat, "Executed".PadRight(15), MGuild.Name, e.Context.Channel.Name, e.Context.User.Username, e.Context.User.Id.ToString(), e.Command.Name)
+                sender.Client.Logger.LogInformation(BotEventId, "{responseBuilder}", responseBuilderCommandsCommandExecuted)
+            End If
 
-            sender.Client.Logger.LogInformation(BotEventId, "{responseBuilder}", responseBuilderCommandsCommandExecuted)
             Return Task.CompletedTask
         End Function
 
         ''' <summary>
         ''' Displays information that the client is ready.
+        ''' Disabled WineFriday initialization.
         ''' </summary>
         ''' <param name="sender">The Discord client instance that raised the event.</param>
         ''' <param name="e">Represents arguments for the Ready event.</param>
         ''' <returns>A task representing the asynchronous operation.</returns>
-        Private Shared Async Function HandleClientReady(sender As DiscordClient, e As ReadyEventArgs) As Task
-            Const responseBuilderClientReady As String = "Connection handshake completed successfully. The client is now fully operational and ready to process requests."
-            FourTwenty.Start()
-            WineFriday.Start()
+        Private Shared Function HandleClientReady(sender As DiscordClient, e As ReadyEventArgs) As Task
+            Const responseBuilderClientReady = "Connection handshake completed successfully. The client is now fully operational and ready to process requests."
 
-            ' LotteryMute.CheckTimeoutTyrantRole()
+            FourTwenty.Start()
+            ' WineFriday.Start()
+            DailyUserStatsTimer.Start()
+            UserStatsHandler.WeeklyUserStatsTimer.Start()
+            Analytics.WeeklyDashboardTimer.Start(sender)
+            SeerrApi.SeerrNotificationMonitor.StartRecovery(sender)
 
             LogMessage(DiscordClientLogger, responseBuilderClientReady)
 
-            Await Task.CompletedTask
+            Return Task.CompletedTask
         End Function
-
-
 
         ''' <summary>
         ''' Handles the creation of an invitation to a guild.
@@ -693,17 +766,23 @@ Namespace Classes.BotConnection
         ''' <param name="e">The arguments containing information about the unknown event.</param>
         ''' <returns>A task representing the asynchronous operation.</returns>
         Private Shared Function HandleUnknownEvent(sender As DiscordClient, e As UnknownEventArgs) As Task
-            Dim eventData = JObject.Parse(e.Json)
-            Dim formattedJson = eventData.ToString()
-            Dim responseBuilderUnknownEvent = String.Format(LogFormat, "Undocumented".PadRight(15), MGuild.Name, GetDefaultTextChannel().Name, e.EventName, e.Json.Length.ToString(), $"```{formattedJson}```")
+            Try
+                Dim eventData = JObject.Parse(e.Json)
+                Dim guildName As String = If(MGuild?.Name, "Unknown Guild")
+                Dim channelName As String = If(GetDefaultTextChannel()?.Name, "Unknown Channel")
+                Dim formattedJson = eventData.ToString()
+                Dim responseBuilderUnknownEvent = String.Format(LogFormat, "Undocumented".PadRight(15), guildName, channelName, e.EventName, e.Json.Length.ToString(), $"```{formattedJson}```")
 
-            Select Case e.EventName
-                Case "GUILD_AUDIT_LOG_ENTRY_CREATE"
-                    HandleGuildAuditLogEntryCreate(eventData)
-                Case Else
-                    SendDebugMessage(responseBuilderUnknownEvent)
-                    LogMessage(DiscordClientLogger, responseBuilderUnknownEvent, LogLevel.Warning)
-            End Select
+                Select Case e.EventName
+                    Case "GUILD_AUDIT_LOG_ENTRY_CREATE"
+                        HandleGuildAuditLogEntryCreate(eventData)
+                    Case Else
+                        SendDebugMessage(responseBuilderUnknownEvent)
+                        LogMessage(DiscordClientLogger, responseBuilderUnknownEvent, LogLevel.Warning)
+                End Select
+            Catch ex As Exception
+                LogMessage(DiscordClientLogger, $"Error in HandleUnknownEvent: {ex.Message}", LogLevel.Error)
+            End Try
 
             Return Task.CompletedTask
         End Function
@@ -713,22 +792,32 @@ Namespace Classes.BotConnection
         ''' </summary>
         ''' <param name="eventData">The event data containing information about the audit log entry.</param>
         Private Shared Sub HandleGuildAuditLogEntryCreate(eventData As JToken)
-            Dim userId = eventData.SelectToken("user_id").ToString()
-            Dim targetId = eventData.SelectToken("target_id").ToString()
-            Dim actionType = Convert.ToInt32(eventData.SelectToken("action_type"))
-            Dim responseBuilderGuildAuditLogEntryCreate As String
+            Try
+                Dim userId = If(eventData.SelectToken("user_id")?.ToString(), "Unknown User")
+                Dim targetId = If(eventData.SelectToken("target_id")?.ToString(), "No Target")
+                Dim actionTypeToken = eventData.SelectToken("action_type")
 
-            Select Case actionType
-                Case 11
-                    Dim oldTopic = eventData.SelectToken("changes[0].old_value").ToString()
-                    Dim newTopic = eventData.SelectToken("changes[0].new_value").ToString()
-                    Dim actionDescription = $"Topic changed from '{oldTopic}' to '{newTopic}'"
-                    responseBuilderGuildAuditLogEntryCreate = String.Format(LogFormat, "Audit".PadRight(15), MGuild.Name, GetDefaultTextChannel().Name, userId, targetId, actionDescription)
-                Case Else
-                    responseBuilderGuildAuditLogEntryCreate = String.Format(LogFormat, "Audit".PadRight(15), MGuild.Name, GetDefaultTextChannel().Name, userId, targetId, "Unknown action type")
-            End Select
+                If actionTypeToken Is Nothing Then Exit Sub
+                Dim actionType = Convert.ToInt32(actionTypeToken)
 
-            LogMessage(DiscordClientLogger, responseBuilderGuildAuditLogEntryCreate, LogLevel.Warning)
+                Dim responseBuilderGuildAuditLogEntryCreate As String
+                Dim guildName = If(MGuild?.Name, "Unknown Guild")
+                Dim channelName = If(GetDefaultTextChannel()?.Name, "Unknown Channel")
+
+                Select Case actionType
+                    Case 11
+                        Dim oldTopic = If(eventData.SelectToken("changes[0].old_value")?.ToString(), "None")
+                        Dim newTopic = If(eventData.SelectToken("changes[0].new_value")?.ToString(), "None")
+                        Dim actionDescription = $"Topic changed from '{oldTopic}' to '{newTopic}'"
+                        responseBuilderGuildAuditLogEntryCreate = String.Format(LogFormat, "Audit".PadRight(15), guildName, channelName, userId, targetId, actionDescription)
+                    Case Else
+                        responseBuilderGuildAuditLogEntryCreate = String.Format(LogFormat, "Audit".PadRight(15), guildName, channelName, userId, targetId, $"Action Type {actionType}")
+                End Select
+
+                LogMessage(DiscordClientLogger, responseBuilderGuildAuditLogEntryCreate, LogLevel.Warning)
+            Catch ex As Exception
+                LogMessage(DiscordClientLogger, $"Error in HandleGuildAuditLogEntryCreate: {ex.Message}", LogLevel.Error)
+            End Try
         End Sub
 
         ''' <summary>
@@ -763,13 +852,14 @@ Namespace Classes.BotConnection
 #End Region ' Event Handlers
 
 #Region " Helpers "
+
         ''' <summary>
         ''' Try's to get a <see cref="DiscordMember">DiscordMember</see> of the parsed event instance.
         ''' </summary>
         ''' <param name="id">Represents arguments for DiscordMember id.</param>
         ''' <returns>A <b>DiscordMember</b> if successful, otherwise <b>nothing</b>.</returns>
         Friend Shared Async Function GetDiscordMemberAsync(id As ULong) As Task(Of DiscordMember)
-            Dim member As DiscordMember = Await MGuild.GetMemberAsync(id)
+            Dim member As DiscordMember = Await MGuild.GetMemberAsync(id).ConfigureAwait(False)
             Return member
         End Function
 
@@ -860,6 +950,8 @@ Namespace Classes.BotConnection
         ''' <param name="message">The message to send.</param>
         ''' <param name="className">Optional. The name of the class to prepend to the message.</param>
         Friend Shared Async Sub SendDebugMessage(message As String, Optional className As String = Nothing)
+            If String.IsNullOrWhiteSpace(message) OrElse IsJsonPayload(message) Then Return
+
             Const maxMessageLength = 2000
             Const notice = "**Notice: Message truncated due to length.** "
 
@@ -867,9 +959,21 @@ Namespace Classes.BotConnection
             If debugChannel IsNot Nothing Then
                 Dim fullMessage As String = GetFullMessage(message, className)
                 Dim messageToSend As String = GetTruncatedMessageIfNeeded(fullMessage, maxMessageLength, notice)
-                Await MessageSender.SendMessageToChannelAsync("BotInstance", debugChannel, messageToSend)
+                Await MessageSender.SendMessageToChannelAsync("BotInstance", debugChannel, messageToSend).ConfigureAwait(False)
             End If
         End Sub
+
+        ''' <summary>
+        ''' Determines whether the given message is a JSON payload.
+        ''' </summary>
+        ''' <param name="message">The input string to check.</param>
+        ''' <returns>
+        ''' <c>True</c> if the message starts with '{' or '[' indicating a JSON object or array; otherwise, <c>False</c>.
+        ''' </returns>
+        Private Shared Function IsJsonPayload(message As String) As Boolean
+            Dim trimmed = message.Trim()
+            Return trimmed.StartsWith("{"c) OrElse trimmed.StartsWith("["c)
+        End Function
 
         ''' <summary>
         ''' Appends the class name to the message if it is not null or empty.
@@ -907,20 +1011,17 @@ Namespace Classes.BotConnection
         ''' </summary>
         ''' <param name="logger">The logger instance.</param>
         ''' <param name="responseMessage">The response message.</param>
+        ''' <param name="level">The severity of the message to log.</param>
         Private Shared Sub LogMessage(Of T)(logger As ILogger(Of T), responseMessage As String, Optional level As LogLevel = LogLevel.Information)
             Select Case level
-                Case LogLevel.Information
-                    logger.LogInformation(BotEventId, "{responseMessage}", responseMessage)
-                Case LogLevel.Debug
-                    logger.LogDebug(BotEventId, "{responseMessage}", responseMessage)
-                Case LogLevel.Warning
-                    logger.LogWarning(BotEventId, "{responseMessage}", responseMessage)
-                Case LogLevel.Error
-                    logger.LogError(BotEventId, "{responseMessage}", responseMessage)
-                Case LogLevel.Critical
-                    logger.LogCritical(BotEventId, "{responseMessage}", responseMessage)
+                Case LogLevel.Information, LogLevel.Debug, LogLevel.Warning, LogLevel.Error, LogLevel.Critical
+                    If logger.IsEnabled(level) Then
+                        logger.Log(level, BotEventId, "{responseMessage}", responseMessage)
+                    End If
                 Case Else
-                    logger.LogError(BotEventId, "Invalid log level: {level}", level)
+                    If logger.IsEnabled(LogLevel.Error) Then
+                        logger.LogError(BotEventId, "Invalid log level: {level}", level)
+                    End If
             End Select
         End Sub
 #End Region ' Helper functions

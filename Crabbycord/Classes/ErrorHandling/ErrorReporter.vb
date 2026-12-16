@@ -1,29 +1,72 @@
 ﻿Namespace Classes.ErrorHandling
 
     ''' <summary>
-    ''' Handles uncaught exceptions and logs error details to a debug channel.
+    ''' Provides centralized, thread-safe error reporting and logging for the bot.
     ''' </summary>
+    ''' <remarks>
+    ''' This class is responsible for reporting issues to both Discord debug channels and a local XML log file.
+    ''' <para>
+    ''' <b>Design Change (Stability):</b> As of the latest refactor, this class has moved away from using 
+    ''' <c>Logger.WriteErrorToConsole</c> for its own internal error handling. Instead, it utilizes its own formatting and <c>Console.WriteLine</c>.
+    ''' </para>
+    ''' <para>
+    ''' <b>Why the change?</b> 
+    ''' Using <c>ErrorUtils</c> within the reporting flow created a "Recursive Feedback Loop." If the reporting 
+    ''' process failed (e.g., the XML file was locked or Discord was unreachable), <c>ErrorUtils</c> would 
+    ''' attempt to report that failure, which would trigger the reporter again, leading to an infinite crash 
+    ''' loop and massive log files.
+    ''' </para>
+    ''' <para>
+    ''' <b>Thread Safety:</b> 
+    ''' All file I/O operations are wrapped in a <c>SyncLock</c> using a shared internal lock object 
+    ''' to prevent multiple threads from corrupting the XML log during high-concurrency error events.
+    ''' </para>
+    ''' </remarks>
     <UsedImplicitly>
     Friend Class ErrorReporter
 
         ''' <summary>
-        ''' Reports an issue based on the provided error details.
+        ''' A shared, read-only synchronization object utilized to lock file stream access across concurrent application threads during persistent log writes.
         ''' </summary>
-        ''' <param name="errorDetails">The details of the error to report.</param>
-        ''' <exception cref="ArgumentNullException">Thrown when <paramref name="errorDetails"/> is null.</exception>
+        Private Shared ReadOnly FileLock As New Object()
+
+        ''' <summary>
+        ''' An internal state tracker utilized as a local execution circuit breaker to identify and terminate cascading reporting failure conditions.
+        ''' </summary>
+        Private Shared _isReporting As Boolean = False
+
+        ''' <summary>
+        ''' Dispatches incoming application failure details to active Discord notification handlers and processes long-term data preservation pipelines.
+        ''' </summary>
+        ''' <param name="errorDetails">A structured data transfer object encapsulating execution telemetry, originating metadata, and active exceptions.</param>
         Friend Shared Sub ReportIssue(errorDetails As ErrorDetails)
-            ValidateErrorDetails(errorDetails)
-            Dim errorMessage As New StringBuilder()
-            AppendErrorDetails(errorMessage, errorDetails)
-            SendDebugMessage(errorMessage)
-            CreateErrorReport(errorDetails)
+            If _isReporting Then
+                Logger.WriteErrorToConsole($"[CRITICAL LOOP PREVENTED] {errorDetails.MethodName}: {errorDetails.ErrorMessage}")
+                Exit Sub
+            End If
+
+            Try
+                _isReporting = True
+
+                ValidateErrorDetails(errorDetails)
+
+                Dim errorMessage As New StringBuilder()
+                AppendErrorDetails(errorMessage, errorDetails)
+                SendDebugMessage(errorMessage)
+                CreateErrorReport(errorDetails)
+
+            Catch ex As Exception
+                Logger.WriteErrorToConsole("CRITICAL: ErrorReporter failed", ex)
+            Finally
+                _isReporting = False
+            End Try
         End Sub
 
         ''' <summary>
-        ''' Validates the provided error details.
+        ''' Asserts the structural integrity of incoming runtime error state definitions before parsing data boundaries.
         ''' </summary>
-        ''' <param name="errorDetails">The details of the error to validate.</param>
-        ''' <exception cref="ArgumentNullException">Thrown when <paramref name="errorDetails"/> is null.</exception>
+        ''' <param name="errorDetails">The instance of the error details object being evaluated for null references.</param>
+        ''' <exception cref="ArgumentNullException">Thrown if the incoming data transfer context reference evaluates to null.</exception>
         Private Shared Sub ValidateErrorDetails(errorDetails As ErrorDetails)
             If errorDetails Is Nothing Then
                 Throw New ArgumentNullException(NameOf(errorDetails), "Error details cannot be null.")
@@ -31,14 +74,10 @@
         End Sub
 
         ''' <summary>
-        ''' Appends detailed error information, including the header, body, and exception details, to the provided error message.
+        ''' Directs individual payload formatting structures to iteratively construct a complete diagnostic report layout string.
         ''' </summary>
-        ''' <param name="errorMessage">The StringBuilder instance to append the error details to.</param>
-        ''' <param name="errorDetails">The ErrorDetails instance containing the error information.</param>
-        ''' <remarks>
-        ''' This method consolidates the error details by appending the error header, body, and exception specifics to the provided 
-        ''' StringBuilder instance. It ensures that all critical information about the error is included in the final message.
-        ''' </remarks>
+        ''' <param name="errorMessage">The active string builder buffer aggregating layout components.</param>
+        ''' <param name="errorDetails">The application failure context container containing telemetry information.</param>
         Private Shared Sub AppendErrorDetails(errorMessage As StringBuilder, errorDetails As ErrorDetails)
             AppendErrorHeader(errorMessage)
             AppendErrorBody(errorMessage, errorDetails)
@@ -46,95 +85,95 @@
         End Sub
 
         ''' <summary>
-        ''' Appends a header to the error message indicating the start of an error report.
+        ''' Appends a stylized markdown header block and initiates the structural diagnostic box layout context.
         ''' </summary>
-        ''' <param name="errorMessage">The StringBuilder instance to append the error header to.</param>
-        ''' <remarks>
-        ''' This method adds a specific format header to the provided StringBuilder instance. The header includes a marker and 
-        ''' a message indicating that an error has occurred, helping to organize and identify error reports.
-        ''' </remarks>
+        ''' <param name="errorMessage">The target string builder instance accumulating the Discord alert layout payload.</param>
         Private Shared Sub AppendErrorHeader(errorMessage As StringBuilder)
-            errorMessage.AppendLine("```")
-            errorMessage.AppendLine("An error occurred:")
+            errorMessage.AppendLine("⚠️ **ENGINE EXCEPTION REPORT**")
+            errorMessage.AppendLine("```yaml")
+            errorMessage.AppendLine("╔══════════════════════════════════════════════════════════════╗")
         End Sub
 
         ''' <summary>
-        ''' Appends the detailed error information, including class, method, error message, and additional info, to the provided error message.
+        ''' Formats internal structural context metadata inside the double-border framing block, closes the layout frame, and extracts conversation tracking values.
         ''' </summary>
-        ''' <param name="errorMessage">The StringBuilder instance to append the error body to.</param>
-        ''' <param name="errorDetails">The ErrorDetails instance containing detailed information about the error.</param>
-        ''' <remarks>
-        ''' This method adds key pieces of information about the error to the StringBuilder instance. It includes details such as 
-        ''' the class name, method name, error message, and any additional information provided. Only non-empty values are appended.
-        ''' </remarks>
+        ''' <param name="errorMessage">The target string builder instance accumulating the Discord alert layout payload.</param>
+        ''' <param name="errorDetails">The structured error details data transfer object containing origin signatures.</param>
         Private Shared Sub AppendErrorBody(errorMessage As StringBuilder, errorDetails As ErrorDetails)
-            Dim details As New Dictionary(Of String, String) From {
-                        {"Class", errorDetails.ClassName},
-                        {"Method", $"{errorDetails.MethodName}()"},
-                        {"Error message", errorDetails.ErrorMessage},
-                        {"Additional Info", errorDetails.AdditionalInfo}
-                    }
-            For Each detail In details
-                AppendIfNotEmpty(errorMessage, detail.Key, detail.Value)
-            Next
-        End Sub
+            errorMessage.AppendLine($"  Class:  {errorDetails.ClassName}")
+            errorMessage.AppendLine($"  Method: {errorDetails.MethodName}()")
+            errorMessage.AppendLine("╚══════════════════════════════════════════════════════════════╝")
+            errorMessage.AppendLine("```")
+            errorMessage.AppendLine()
 
-        ''' <summary>
-        ''' Appends a line to the StringBuilder if the provided value is not null or empty.
-        ''' </summary>
-        ''' <param name="errorMessage">The StringBuilder instance to which the line will be appended.</param>
-        ''' <param name="label">The label or key to prepend to the value.</param>
-        ''' <param name="value">The string value to be appended if it is not null or empty.</param>
-        ''' <remarks>
-        ''' This method checks if the provided value is not null or empty before appending it to the StringBuilder instance. 
-        ''' If the value is not empty, it appends a line formatted with the label and the value.
-        ''' </remarks>
-        Private Shared Sub AppendIfNotEmpty(errorMessage As StringBuilder, label As String, value As String)
-            If Not String.IsNullOrEmpty(value) Then
-                errorMessage.AppendLine($"{label}: {value}")
+            Dim channelLabel = "System/Unknown"
+            If errorDetails.ErrorMessage.Contains("channel: ") Then
+                channelLabel = If(errorDetails.ErrorMessage.Contains("channel: ", StringComparison.Ordinal), 
+                                  errorDetails.ErrorMessage.Substring(errorDetails.ErrorMessage.IndexOf("channel: ", StringComparison.Ordinal) + 9).Trim(), "System/Unknown")
             End If
+
+            errorMessage.AppendLine("💬 **CONTEXT**")
+            errorMessage.AppendLine($"▪ **Channel:** `#{channelLabel}`")
+            
+            Dim triggerContent As String = errorDetails.AdditionalInfo
+            If triggerContent.StartsWith("Message content: ") Then
+                triggerContent = triggerContent.Replace("Message content: ", "").Trim()
+            End If
+            errorMessage.AppendLine($"▪ **Trigger:** *{ControlChars.Quote}{triggerContent}{ControlChars.Quote}*")
+            errorMessage.AppendLine()
         End Sub
 
         ''' <summary>
-        ''' Appends details of the provided exception, including the message and stack trace, to the error message.
+        ''' Parses runtime system exceptions to append specialized syntax-highlighted error summaries and isolated assembly execution traces.
         ''' </summary>
-        ''' <param name="errorMessage">The StringBuilder instance to which the exception details will be appended.</param>
-        ''' <param name="exception">The Exception instance that contains the details to be appended.</param>
-        ''' <remarks>
-        ''' This method adds the exception message and stack trace to the StringBuilder instance. It only appends these details if
-        ''' the provided exception is not null. The method also adds a closing marker to indicate the end of the exception details.
-        ''' </remarks>
+        ''' <param name="errorMessage">The target string builder instance accumulating the Discord alert layout payload.</param>
+        ''' <param name="exception">The raw system exception reference containing trace details and runtime states.</param>
         Private Shared Sub AppendExceptionDetails(errorMessage As StringBuilder, exception As Exception)
             If exception IsNot Nothing Then
-                errorMessage.AppendLine($"Exception: {exception.Message}")
-                errorMessage.AppendLine($"Stack Trace: {exception.StackTrace}")
+                errorMessage.AppendLine("❌ **SYSTEM ERROR**")
+                errorMessage.AppendLine("```fix")
+                errorMessage.AppendLine($"[{exception.GetType().Name}]")
+                errorMessage.AppendLine(exception.Message)
                 errorMessage.AppendLine("```")
+                errorMessage.AppendLine()
+
+                Dim localStackTraceLine As String = "Unknown local source"
+                If exception.StackTrace IsNot Nothing Then
+                    Dim lines = exception.StackTrace.Split({Environment.NewLine}, StringSplitOptions.RemoveEmptyEntries)
+                    For Each line In lines
+                        If line.Contains("Crabbycord") Then
+                            localStackTraceLine = If(line.Contains("at ", StringComparison.Ordinal), line.Substring(line.IndexOf("at ", StringComparison.Ordinal)).Trim(), "Unknown local source")
+                            Exit For
+                        End If
+                    Next
+                End If
+
+                errorMessage.AppendLine("⚙️ **CRITICAL LINE SOURCE**")
+                errorMessage.AppendLine($"> `{localStackTraceLine}`")
             End If
         End Sub
 
         ''' <summary>
-        ''' Sends the error message to the debug channel.
+        ''' Forwards the assembled custom-formatted string buffer content directly to the primary system diagnostic notification stream interface.
         ''' </summary>
-        ''' <param name="errorMessage">The StringBuilder instance containing the error message.</param>
+        ''' <param name="errorMessage">The string builder instance populated with the finalized markdown layout output payload.</param>
         Private Shared Sub SendDebugMessage(errorMessage As StringBuilder)
             BotInstance.SendDebugMessage(errorMessage.ToString())
         End Sub
+
         ''' <summary>
-        ''' Creates a report for the error using the provided error details.
+        ''' Extracts diagnostic values out of an operational failure token to delegate structured entry mapping into persistent physical ledger files.
         ''' </summary>
-        ''' <param name="errorDetails">The ErrorDetails instance containing the error details.</param>
+        ''' <param name="errorDetails">The operational error details package representing the active system error state.</param>
         Private Shared Sub CreateErrorReport(errorDetails As ErrorDetails)
             GenerateXmlReport(errorDetails.Exception, $"{errorDetails.MethodName}() in {errorDetails.ClassName}")
         End Sub
 
         ''' <summary>
-        ''' Generates an XML report for the provided exception and message.
+        ''' Constructs an XML node model containing exception details and thread timing values before safe inclusion into local storage structures.
         ''' </summary>
-        ''' <param name="exception">The exception to be reported.</param>
-        ''' <param name="message">A custom message to be included in the report.</param>
-        ''' <remarks>
-        ''' This method generates an XML report of the exception and its details.
-        ''' </remarks>
+        ''' <param name="exception">The runtime operational exception state targeted for localized processing.</param>
+        ''' <param name="message">Contextual routing metadata associated with the application execution failure origin.</param>
         Private Shared Sub GenerateXmlReport(exception As Exception, message As String)
             ValidateException(exception)
             ValidateMessage(message)
@@ -145,10 +184,10 @@
         End Sub
 
         ''' <summary>
-        ''' Validates the provided exception.
+        ''' Evaluates target exception elements for unassigned states before applying structured XML mappings.
         ''' </summary>
-        ''' <param name="exception">The exception to validate.</param>
-        ''' <exception cref="ArgumentNullException">Thrown when <paramref name="exception"/> is null.</exception>
+        ''' <param name="exception">The exception instance targeted for diagnostic analysis validation.</param>
+        ''' <exception cref="ArgumentNullException">Thrown if the provided target exception runtime model evaluates to null.</exception>
         Private Shared Sub ValidateException(exception As Exception)
             If exception Is Nothing Then
                 Throw New ArgumentNullException(NameOf(exception), "Exception cannot be null.")
@@ -156,10 +195,10 @@
         End Sub
 
         ''' <summary>
-        ''' Validates the provided message.
+        ''' Evaluates verification string values for null allocations or computational empty state bounds.
         ''' </summary>
-        ''' <param name="message">The message to validate.</param>
-        ''' <exception cref="ArgumentException">Thrown when <paramref name="message"/> is null or empty.</exception>
+        ''' <param name="message">The location descriptor text block being evaluated for context integrity.</param>
+        ''' <exception cref="ArgumentException">Thrown if the metadata reference evaluates to null or lacks string contents.</exception>
         Private Shared Sub ValidateMessage(message As String)
             If String.IsNullOrEmpty(message) Then
                 Throw New ArgumentException("Message cannot be null or empty.", NameOf(message))
@@ -167,102 +206,64 @@
         End Sub
 
         ''' <summary>
-        ''' Loads an existing XML document or creates a new one if it doesn't exist.
+        ''' Opens an established XML repository file within safe file-exclusive locking handles or establishes structural default values if missing.
         ''' </summary>
-        ''' <param name="fileName">The file name of the XML document.</param>
-        ''' <returns>An XDocument instance representing the loaded or created XML document.</returns>
-        ''' <remarks>
-        ''' This method attempts to load an existing XML document from the specified file. If the file does not exist or is empty,
-        ''' a new XML document is created. Exceptions during the loading process are handled and logged appropriately.
-        ''' </remarks>
-        ''' <exception cref="Xml.XmlException">Thrown when there is an error parsing the XML document.</exception>
-        ''' <exception cref="IOException">Thrown when there is an I/O error while accessing the file.</exception>
-        ''' <exception cref="Exception">Thrown when any other error occurs during the loading process.</exception>
+        ''' <param name="fileName">The absolute physical system disk location containing target structured repository files.</param>
+        ''' <returns>An operational <see cref="XDocument"/> file target containing current historical entries or basic structural nodes.</returns>
         Private Shared Function LoadOrCreateDocument(fileName As String) As XDocument
             ValidateFileName(fileName)
-            If FileExistsAndNotEmpty(fileName) Then
-                Try
-                    Return XDocument.Load(fileName)
-                Catch ex As Exception
-                    HandleDocumentLoadingError(fileName, ex)
-                End Try
-            End If
-            Return CreateNewDocument()
+            SyncLock FileLock
+                If FileExistsAndNotEmpty(fileName) Then
+                    Try
+                        Return XDocument.Load(fileName)
+                    Catch ex As Exception
+                        HandleDocumentLoadingError(fileName, ex)
+                    End Try
+                End If
+                Return CreateNewDocument()
+            End SyncLock
         End Function
 
         ''' <summary>
-        ''' Handles exceptions that occur during the loading of an XML document.
+        ''' Intercepts structured configuration loading exceptions to route telemetry errors directly to the low-level diagnostic output handles.
         ''' </summary>
-        ''' <param name="fileName">The file name of the XML document.</param>
-        ''' <param name="ex">The exception that was thrown.</param>
+        ''' <param name="fileName">The file directory target causing the document loader read fault state.</param>
+        ''' <param name="ex">The system exception object representing the underlying system infrastructure fault.</param>
         Private Shared Sub HandleDocumentLoadingError(fileName As String, ex As Exception)
+            Logger.WriteErrorToConsole($"XML load failure: {fileName}", ex)
             If TypeOf ex Is Xml.XmlException Then
-                HandleXmlException(fileName, DirectCast(ex, Xml.XmlException))
-            ElseIf TypeOf ex Is IOException Then
-                HandleError("HandleDocumentLoadingError", $"Failed to load XML document: {fileName} due to IO error.", ex)
-            Else
-                HandleError("HandleDocumentLoadingError", $"An unexpected error occurred while loading XML document: {fileName}.", ex)
+                MoveCorruptedFile(fileName)
             End If
         End Sub
 
         ''' <summary>
-        ''' Handles error messages using the ErrorUtils utility.
+        ''' Isolates a structurally degraded log schema model into a historical timestamped context file location to prevent local document serialization locks.
         ''' </summary>
-        ''' <param name="methodName">The method name where the error occurred.</param>
-        ''' <param name="message">The custom message to include in the error handling.</param>
-        ''' <param name="ex">The exception that was thrown.</param>
-        Private Shared Sub HandleError(methodName As String, message As String, ex As Exception)
-            ErrorUtils.HandleExceptionMessage("ErrorReporter", methodName, Nothing, message, ex)
-        End Sub
-
-        ''' <summary>
-        ''' Handles an exception that occurs when loading an XML document.
-        ''' </summary>
-        ''' <param name="fileName">The file name of the XML document.</param>
-        ''' <param name="ex">The exception that occurred.</param>
-        Private Shared Sub HandleXmlException(fileName As String, ex As Xml.XmlException)
-            LogXmlException(fileName, ex)
-            MoveCorruptedFile(fileName)
-        End Sub
-
-        ''' <summary>
-        ''' Logs the XML exception details.
-        ''' </summary>
-        ''' <param name="fileName">The file name of the XML document.</param>
-        ''' <param name="ex">The exception that occurred.</param>
-        Private Shared Sub LogXmlException(fileName As String, ex As Xml.XmlException)
-            ErrorUtils.HandleExceptionMessage("ErrorReporter", "LoadOrInitializeDocument", Nothing, $"Failed to load XML document: {fileName}. The file might be corrupted.", ex)
-        End Sub
-
-        ''' <summary>
-        ''' Moves the corrupted XML file to a new location with a timestamp.
-        ''' </summary>
-        ''' <param name="fileName">The file name of the XML document.</param>
+        ''' <param name="fileName">The path location directory point targeted for localized resource rotation formatting updates.</param>
         Private Shared Sub MoveCorruptedFile(fileName As String)
             Dim corruptedFileName As String = $"{Path.GetFileNameWithoutExtension(fileName)}_corrupted_{Now:yyyyMMddHHmmss}.xml"
             Try
                 File.Move(fileName, Path.Combine(Path.GetDirectoryName(fileName), corruptedFileName))
             Catch ex As Exception
-                ErrorUtils.HandleExceptionMessage("ErrorReporter", "MoveCorruptedFile", Nothing, $"Failed to move corrupted file: {fileName}.", ex)
+                Logger.WriteErrorToConsole("CRITICAL: Failed to move corrupted file", ex)
             End Try
         End Sub
 
         ''' <summary>
-        ''' Checks if a file exists and is not empty.
+        ''' Validates physical file attributes to determine if storage media is available and contains explicit tracking lengths.
         ''' </summary>
-        ''' <param name="fileName">The file name to check.</param>
-        ''' <returns>True if the file exists and is not empty, false otherwise.</returns>
-        ''' <exception cref="ArgumentException">Thrown when <paramref name="fileName"/> is null or empty.</exception>
+        ''' <param name="fileName">The physical configuration destination string targeting structured disk records.</param>
+        ''' <returns>Evaluates to <see langword="True"/> if system files occupy logical sectors and exceed zero size allocations; otherwise, <see langword="False"/>.</returns>
         Private Shared Function FileExistsAndNotEmpty(fileName As String) As Boolean
             ValidateFileName(fileName)
             Return File.Exists(fileName) AndAlso New FileInfo(fileName).Length > 0
         End Function
 
         ''' <summary>
-        ''' Validates the provided file name.
+        ''' Audits target file location string assignments for unallocated contexts or formatting empty spaces.
         ''' </summary>
-        ''' <param name="fileName">The file name to validate.</param>
-        ''' <exception cref="ArgumentException">Thrown when <paramref name="fileName"/> is null or empty.</exception>
+        ''' <param name="fileName">The file tracking descriptor context target evaluating system path variables.</param>
+        ''' <exception cref="ArgumentException">Thrown if paths lack reference allocations or target valid destination values.</exception>
         Private Shared Sub ValidateFileName(fileName As String)
             If String.IsNullOrEmpty(fileName) Then
                 Throw New ArgumentException("File name cannot be null or empty.", NameOf(fileName))
@@ -270,56 +271,57 @@
         End Sub
 
         ''' <summary>
-        ''' Creates a new XML document.
+        ''' Synthesizes a new base structural context tree instance holding default top-tier document node arrays.
         ''' </summary>
-        ''' <returns>A new XDocument instance.</returns>
+        ''' <returns>An operational <see cref="XDocument"/> object instance mapping root diagnostic structures.</returns>
         Private Shared Function CreateNewDocument() As XDocument
             Const newXmlDocument = "<?xml version=""1.0"" encoding=""utf-8""?><Exceptions></Exceptions>"
             Return XDocument.Parse(newXmlDocument)
         End Function
 
         ''' <summary>
-        ''' Adds an exception to the XML document.
+        ''' Constructs a serialized XML exception structure element and appends it natively to the root document collection tree.
         ''' </summary>
-        ''' <param name="doc">The XML document.</param>
-        ''' <param name="exception">The exception to be added.</param>
-        ''' <param name="message">A custom message to be included in the report.</param>
+        ''' <param name="doc">The reference point of the in-memory structural XML map tracking node allocations.</param>
+        ''' <param name="exception">The system structural error context processing code-level details.</param>
+        ''' <param name="message">A localized origin statement parameter detailing internal calling targets.</param>
         Private Shared Sub AddExceptionToDocument(doc As XDocument, exception As Exception, message As String)
             Try
-                Dim config = doc.<Exceptions>(0)
-                config.Add(<Exception>
-                               <Date_Time><%= Now %></Date_Time>
-                               <Message><%= exception.Message %></Message>
-                               <StackTrace><%= Environment.NewLine %><%= exception.StackTrace %></StackTrace>
-                               <Remarks><%= message %></Remarks>
-                           </Exception>)
+                Dim root = doc.Element("Exceptions")
+                root?.Add(<Exception>
+                                 <Date_Time><%= Now %></Date_Time>
+                                 <Message><%= exception.Message %></Message>
+                                 <StackTrace><%= Environment.NewLine %><%= exception.StackTrace %></StackTrace>
+                                 <Remarks><%= message %></Remarks>
+                             </Exception>)
             Catch ex As Exception
-                ErrorUtils.HandleExceptionMessage("ErrorReporter", "AddExceptionToDocument", Nothing, message, ex)
+                Logger.WriteErrorToConsole("CRITICAL: Failed to add exception to XML", ex)
             End Try
         End Sub
 
         ''' <summary>
-        ''' Saves the XML document to a file.
+        ''' Serializes structural layout changes safely down to physical disk boundaries under thread-exclusive stream management models.
         ''' </summary>
-        ''' <param name="doc">The XML document.</param>
-        ''' <param name="fileName">The file name of the XML document.</param>
-        ''' <exception cref="ArgumentNullException">Thrown when <paramref name="doc"/> is null.</exception>
-        ''' <exception cref="ArgumentException">Thrown when <paramref name="fileName"/> is null or empty.</exception>
+        ''' <param name="doc">The in-memory computational runtime representation of configuration histories.</param>
+        ''' <param name="fileName">The absolute network or file system path tracking ledger files on storage media.</param>
         Private Shared Sub SaveDocument(doc As XDocument, fileName As String)
             ValidateDocument(doc)
             ValidateFileName(fileName)
-            Try
-                doc.Save(fileName)
-            Catch ex As Exception
-                HandleError("SaveDocument", $"Failed to save XML document: {fileName}.", ex)
-            End Try
+
+            SyncLock FileLock
+                Try
+                    doc.Save(fileName)
+                Catch ex As Exception
+                    Logger.WriteErrorToConsole("CRITICAL: Failed to add exception to XML", ex)
+                End Try
+            End SyncLock
         End Sub
 
         ''' <summary>
-        ''' Validates the provided XML document.
+        ''' Performs structural target context assertions on active XML collection instances.
         ''' </summary>
-        ''' <param name="doc">The XML document to validate.</param>
-        ''' <exception cref="ArgumentNullException">Thrown when <paramref name="doc"/> is null.</exception>
+        ''' <param name="doc">The document collection reference structure being evaluated for unallocated initialization states.</param>
+        ''' <exception cref="ArgumentNullException">Thrown if the targets evaluate to unassigned runtime models.</exception>
         Private Shared Sub ValidateDocument(doc As XDocument)
             If doc Is Nothing Then
                 Throw New ArgumentNullException(NameOf(doc), "Document cannot be null.")

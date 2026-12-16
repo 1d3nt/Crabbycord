@@ -47,9 +47,7 @@
         ''' </code>
         ''' </example>
         Friend Async Function FetchDataAsync() As Task(Of String)
-            Using client As New HttpClient()
-                Return Await client.GetStringAsync(_apiUrl)
-            End Using
+            Return Await BotHttpClient.Instance.GetStringAsync(_apiUrl).ConfigureAwait(False)
         End Function
     End Class
 End Namespace

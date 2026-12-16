@@ -44,11 +44,11 @@ Namespace Classes.BotCommands.UtilityCommands.DiscordChannelTopics
         ''' <param name="newTopic">The new topic message.</param>
         Friend Async Sub ChangeChannelTopic(newTopic As String)
             Dim context = _commandContext
-            If Await ChangeChannelTopicInternal(context.Channel, context.Member, newTopic) Then
+            If Await ChangeChannelTopicInternal(context.Channel, context.Member, newTopic).ConfigureAwait(false) Then
                 Dim responseBuilder = TopicFormatter.GetFormattedTopic(context.Member.Mention, context.Channel, newTopic)
-                Await context.RespondAsync(responseBuilder)
+                Await context.RespondAsync(responseBuilder).ConfigureAwait(false)
             Else
-                Await SendTopicChangeFailureMessageAsync(context.Channel, context.Member)
+                Await SendTopicChangeFailureMessageAsync(context.Channel, context.Member).ConfigureAwait(false) 
             End If
         End Sub
 
@@ -58,11 +58,11 @@ Namespace Classes.BotCommands.UtilityCommands.DiscordChannelTopics
         ''' <param name="newTopic">The new topic message.</param>
         Friend Async Sub SlashChangeChannelTopic(newTopic As String)
             Dim context = _interactionContext
-            If Await ChangeChannelTopicInternal(context.Channel, context.Member, newTopic) Then
+            If Await ChangeChannelTopicInternal(context.Channel, context.Member, newTopic).ConfigureAwait(false)  Then
                 Dim responseBuilder = New DiscordInteractionResponseBuilder With {.Content = TopicFormatter.GetFormattedTopic(context.Member.Mention, context.Channel, newTopic)}
-                Await context.CreateResponseAsync(InteractionResponseType.ChannelMessageWithSource, responseBuilder)
+                Await context.CreateResponseAsync(InteractionResponseType.ChannelMessageWithSource, responseBuilder).ConfigureAwait(false)
             Else
-                Await SendTopicChangeFailureMessageAsync(context.Channel, context.Member)
+                Await SendTopicChangeFailureMessageAsync(context.Channel, context.Member).ConfigureAwait(false)
             End If
         End Sub
 
@@ -81,7 +81,7 @@ Namespace Classes.BotCommands.UtilityCommands.DiscordChannelTopics
                         Dim modify As Action(Of ChannelEditModel) = Sub(c)
                             c.Topic = $"[{TopicFormatter.GetFormattedDate()} {member.Mention}] {topic}"
                         End Sub
-                        Await channel.ModifyAsync(modify)
+                        Await channel.ModifyAsync(modify).ConfigureAwait(False)
                         Return True
                     Catch ex As Exception
                         ErrorUtils.HandleExceptionMessage("TopicChanger", "ChangeChannelTopicInternal", channel, $"An error occurred while processing the ChangeChannelTopic: {topic}", ex)
@@ -100,12 +100,12 @@ Namespace Classes.BotCommands.UtilityCommands.DiscordChannelTopics
         Private Shared Async Function SendTopicChangeFailureMessageAsync(channel As DiscordChannel, member As DiscordMember) As Task
             Dim failureMessage = "Failed to change the topic."
             Dim exception = _lastException
-            If exception IsNot Nothing AndAlso TypeOf exception Is Exceptions.BadRequestException Then
+            If exception IsNot Nothing AndAlso TypeOf exception Is BadRequestException Then
                 failureMessage = "Failed to change the topic due to invalid request. Please check your input."
             ElseIf exception IsNot Nothing Then
                 failureMessage = $"Failed to change the topic. Reason: {exception.Message}"
             End If
-            Await MessageSender.SendMessageToChannelAsync("TopicChanger", channel, $"{member.Mention} {failureMessage}")
+            Await MessageSender.SendMessageToChannelAsync("TopicChanger", channel, $"{member.Mention} {failureMessage}").ConfigureAwait(false)
         End Function
     End Class
 End Namespace

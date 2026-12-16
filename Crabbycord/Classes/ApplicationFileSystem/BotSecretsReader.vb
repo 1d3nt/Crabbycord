@@ -6,7 +6,7 @@
     ''' <remarks>
     ''' This class allows reading bot secrets from a JSON file containing various API keys and configurations.
     ''' </remarks>
-    Friend Class BotSecretsReader
+    Friend MustInherit Class BotSecretsReader
 
         ''' <summary>
         ''' Asynchronously reads bot secrets from the JSON file.
@@ -20,7 +20,7 @@
             Dim secrets As BotConfiguration
 
             Try
-                Dim json As String = Await File.ReadAllTextAsync(botSecrets)
+                Dim json As String = Await File.ReadAllTextAsync(botSecrets).ConfigureAwait(false)
                 secrets = JsonConvert.DeserializeObject(Of BotConfiguration)(json)
             Catch ex As Exception
                 Throw New NotImplementedException(ex.Message)

@@ -3,7 +3,7 @@
     ''' <summary>
     ''' Responsible for deserializing JSON responses into specified types.
     ''' </summary>
-    Friend Class JsonResponseDeserializer
+    Friend MustInherit Class JsonResponseDeserializer
 
         ''' <summary>
         ''' Deserializes a JSON response into an object of the specified type.

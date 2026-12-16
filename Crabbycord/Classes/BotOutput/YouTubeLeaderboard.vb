@@ -3,7 +3,7 @@
     ''' <summary>
     ''' Logic class for generating YouTube repost leaderboard.
     ''' </summary>
-    Friend Class LeaderboardLogic
+    Friend MustInherit Class LeaderboardLogic
 
         ''' <summary>
         ''' Generates the leaderboard content based on the SQLite database.
@@ -16,7 +16,7 @@
         ''' when they do not access instance data. This suppression is applied to preserve flexibility in method design.
         ''' </remarks>
         <SuppressMessage("CodeQuality", "CA1822:Mark members as static", Justification:="Not marking this method as static to preserve flexibility for future instance-level interactions.")>
-        Friend Async Function GenerateLeaderboardAsync(Optional topN As Integer = 3) As Task(Of DiscordEmbedBuilder)
+        Friend Shared Async Function GenerateLeaderboardAsync(Optional topN As Integer = 3) As Task(Of DiscordEmbedBuilder)
             Dim repostCounts As Dictionary(Of String, Integer) = Await GetLinkCountsAsync()
             Dim totalEntries = repostCounts.Count
 

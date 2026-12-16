@@ -35,24 +35,24 @@ Namespace Classes.OpenWeatherApi
         ''' <summary>
         ''' Retrieves the current weather information for a specified location and sends it to a Discord channel using an embed.
         ''' </summary>
-        ''' <param name="discordInteractionData">The Discord interaction data containing information about the member, channel, and message.</param>
-        Friend Shared Async Sub DisplayWeatherAsync(discordInteractionData As DiscordInteractionData)
-            Dim interactionData = discordInteractionData
-            Dim channel = interactionData.Channel
-            Dim message = interactionData.Message
+        ''' <param name="botInteractionContext">The Discord interaction data containing information about the member, channel, and message.</param>
+        Friend Shared Async Function DisplayWeatherAsync(botInteractionContext As BotInteractionContext) As Task
+            Dim interactionContext = botInteractionContext
+            Dim channel = interactionContext.Channel
+            Dim message = interactionContext.Message
             Dim apiKey = GetOpenWeatherApiKey()
             Dim client = New OpenWeatherApiClient(apiKey)
             Dim embed As DiscordEmbedBuilder
 
             Try
-                Dim results = Await client.QueryAsync(message)
+                Dim results = Await client.QueryAsync(message).ConfigureAwait(False)
                 embed = BuildWeatherEmbed("Weather Information", message, results)
             Catch ex As Exception
                 embed = CreateErrorEmbed("Failed to retrieve weather data.")
             End Try
 
-            Await SendMessageToChannelAsync(channel, embed.Build())
-        End Sub
+            Await SendMessageToChannelAsync(channel, embed.Build()).ConfigureAwait(False)
+        End Function
 
         ''' <summary>
         ''' Builds the initial Discord embed.
@@ -76,15 +76,14 @@ Namespace Classes.OpenWeatherApi
         ''' <param name="results">The weather results from the OpenWeather API.</param>
         ''' <returns>A dictionary of fields with key weather information.</returns>
         Private Shared Function BuildFieldsDictionary(results As QueryResponse) As Dictionary(Of String, String)
-            Dim windSpeedMph As Double = ConvertFeetPerSecondToMilesPerHour(results.Wind.SpeedFeetPerSecond)
             Return New Dictionary(Of String, String) From {
-                    {"Temperature", $"{results.Main.Temperature.CelsiusCurrent}°C"},
-                    {"Humidity", $"{results.Main.Humidity}%"},
-                    {"Wind Speed", $"{windSpeedMph} mph"},
-                    {"Wind Direction", GetWindDirectionString(results.Wind.Direction)},
-                    {"Pressure", $"{results.Main.Pressure} hPa"},
-                    {"Cloudiness", $"{results.Clouds.All}%"}
-                }
+                {"Temperature", $"{results.Main.Temperature.CelsiusCurrent}°C"},
+                {"Humidity", $"{results.Main.Humidity}%"},
+                {"Wind Speed", $"{results.Wind.SpeedFeetPerSecond} f/s"},
+                {"Wind Direction", GetWindDirectionString(results.Wind.Direction)},
+                {"Pressure", $"{results.Main.Pressure} hPa"},
+                {"Cloudiness", $"{results.Clouds.All}%"}
+            }
         End Function
 
         ''' <summary>
@@ -177,22 +176,10 @@ Namespace Classes.OpenWeatherApi
         ''' <returns>Returns a Task representing the asynchronous operation of sending an embed.</returns>
         Private Shared Async Function SendMessageToChannelAsync(discordChannel As DiscordChannel, embed As DiscordEmbed) As Task
             Try
-                Await discordChannel.SendMessageAsync(embed:=embed)
+                Await discordChannel.SendMessageAsync(embed:=embed).ConfigureAwait(False)
             Catch ex As Exception
                 ErrorUtils.HandleExceptionMessage("OpenWeather", "SendMessageToChannelAsync", discordChannel, embed.Title, ex)
             End Try
         End Function
-
-        ''' <summary>
-        ''' Converts wind speed from feet per second to miles per hour and rounds the result.
-        ''' </summary>
-        ''' <param name="speedFeetPerSecond">The wind speed in feet per second.</param>
-        ''' <returns>The wind speed in miles per hour, rounded to two decimal places.</returns>
-        Private Shared Function ConvertFeetPerSecondToMilesPerHour(speedFeetPerSecond As Double) As Double
-            Const conversionFactor = 0.681818
-            Dim speedMph As Double = speedFeetPerSecond * conversionFactor
-            Return Math.Round(speedMph, 2)
-        End Function
-
     End Class
 End Namespace

@@ -3,9 +3,9 @@
 Namespace Classes.BotOutput.TellServiceHandler
 
     ''' <summary>
-    ''' Handles operations related to retrieving "tell" messages from the SQLite database.
+    ''' Handles operations related to retrieving "tell" GetAllMessagesByUsername from the SQLite database.
     ''' </summary>
-    Friend Class TellMessageRetrieverService
+    Friend MustInherit Class TellMessageRetrieverService
 
         ''' <summary>
         ''' Represents the connection string used for the SQLite database.
@@ -13,48 +13,94 @@ Namespace Classes.BotOutput.TellServiceHandler
         Private Shared ReadOnly ConnectionString As String = $"Data Source={GetDatabaseTellMessagesPath};Version=3;"
 
         ''' <summary>
-        ''' Processes incoming Discord messages and retrieves all "tell" messages for the user if their username matches.
+        ''' Processes incoming Discord messages and retrieves all "tell" messages targeting the user or any of their assigned roles.
         ''' </summary>
         ''' <param name="e">Represents the arguments for the MessageCreateEventArgs event, containing details about the new message.</param>
         Friend Shared Async Function ProcessIncomingDiscordMessage(e As MessageCreateEventArgs) As Task
-            Dim channel = e.Channel
-            Dim username As String = e.Author.Username
-            Dim userMessages As List(Of TellMessageData) = Await GetAllMessagesByUsername(username)
+            Try
+                Dim channel = e.Channel
+                Dim author = e.Author
 
-            If userMessages Is Nothing OrElse userMessages.Count = 0 Then
-                Exit Function
-            End If
+                If author.IsBot Then Exit Function
+                
 
-            Dim formattedMessages As List(Of String) = (From messageData In userMessages Select $"<@{messageData.UserId}>, <@{messageData.RequestUserId}> wants you to know: **{messageData.Message}**").ToList()
+                Dim member = TryCast(author, DiscordMember)
+                If member IsNot Nothing AndAlso member.IsBotBlackList() Then Exit Function
 
-            Await MessageSender.SendMessagesToChannelAsync("TellMessageRetrieverService", channel, formattedMessages)
-            Await DeleteMessagesByUsername(username)
+                Dim targetIds As New List(Of ULong) From {author.Id}
+
+                If member IsNot Nothing AndAlso member.Roles IsNot Nothing Then
+                    targetIds.AddRange(member.Roles.Select(Function(r) r.Id))
+                End If
+
+                Dim userMessages As List(Of TellMessageData) = Await GetPendingMessagesForTargetsAsync(targetIds).ConfigureAwait(False)
+
+                If userMessages.Count = 0 Then
+                    Exit Function
+                End If
+
+                Dim formattedMessages As List(Of String) = (From messageData In userMessages
+                                                            Select $"<@{author.Id}>, <@{messageData.RequestUserId}> wants you to know: **{messageData.Message}**").ToList()
+
+                Await MessageSender.SendMessagesToChannelAsync("TellMessageRetrieverService", channel, formattedMessages).ConfigureAwait(False)
+
+                Await DeleteMessagesByTargetIdsAsync(targetIds).ConfigureAwait(False)
+
+            Catch ex As Exception
+                LogWithTimestamp($"Error processing discord message {ex.Message}")
+                ErrorUtils.HandleExceptionMessage(
+                    "TellMessageRetrieverService",
+                    NameOf(ProcessIncomingDiscordMessage),
+                    Nothing,
+                    "Error processing discord message for TellService.",
+                    ex)
+            End Try
         End Function
 
         ''' <summary>
-        ''' Retrieves all "tell" messages associated with a specific username from the SQLite database.
+        ''' Retrieves all "tell" messages matching a list of User IDs or Role IDs from the SQLite database.
         ''' </summary>
-        ''' <param name="username">The username to search for in the database.</param>
-        ''' <returns>A task that represents the asynchronous operation. The task result contains a list of TellMessageData objects associated with the specified username.</returns>
-        ''' <remarks>
-        ''' This method opens a connection to the SQLite database, executes a SELECT SQL command to retrieve all messages associated with the specified username, 
-        ''' and then reads the results into a list of TellMessageData objects. If an error occurs during this process, it is caught and logged to the console.
-        ''' </remarks>
-        Private Shared Async Function GetAllMessagesByUsername(username As String) As Task(Of List(Of TellMessageData))
-            If Not Await CheckDatabaseExistenceAsync() Then Return Nothing
+        ''' <param name="targetIds">The list of User IDs and Role IDs to search for.</param>
+        ''' <returns>A task that represents the asynchronous operation containing a list of matching TellMessageData objects.</returns>
+        Private Shared Async Function GetPendingMessagesForTargetsAsync(targetIds As List(Of ULong)) As Task(Of List(Of TellMessageData))
+            Try
+                If Not Await CheckDatabaseExistenceAsync().ConfigureAwait(False) Then
+                    Return New List(Of TellMessageData)()
+                End If
 
-            Dim messages As List(Of TellMessageData)
-            Using connection As New SQLiteConnection(ConnectionString)
-                Await connection.OpenAsync()
-                Const sql = "SELECT Username, UserId, RequestDisplayName, RequestUserId, Message, [Date] FROM TellMessages WHERE Username = @Username"
-                Using command As New SQLiteCommand(sql, connection)
-                    command.Parameters.AddWithValue("@Username", username)
-                    messages = Await ReadMessagesFromDatabase(command)
+                Dim messages As List(Of TellMessageData)
+                Dim idStrings = targetIds.Select(Function(id) id.ToString()).ToList()
+                Dim inClause = String.Join(",", idStrings.Select(Function(id, idx) $"@id{idx}"))
+
+                Using connection As New SQLiteConnection(ConnectionString)
+                    Await connection.OpenAsync().ConfigureAwait(False)
+
+                    Dim sql = $"SELECT Username, UserId, RequestDisplayName, RequestUserId, Message, [Date] FROM TellMessages WHERE UserId IN ({inClause})"
+
+                    Using command As New SQLiteCommand(sql, connection)
+                        For i = 0 To idStrings.Count - 1
+                            command.Parameters.AddWithValue($"@id{i}", idStrings(i))
+                        Next
+
+                        messages = Await ReadMessagesFromDatabase(command).ConfigureAwait(False)
+                    End Using
+
+                    Await connection.CloseAsync().ConfigureAwait(False)
                 End Using
-                Await connection.CloseAsync()
-            End Using
 
-            Return messages
+                Return messages
+
+            Catch ex As Exception
+                LogWithTimestamp($"Error getting pending messages: {ex.Message}")
+                ErrorUtils.HandleExceptionMessage(
+                    "TellMessageRetrieverService",
+                    NameOf(GetPendingMessagesForTargetsAsync),
+                    Nothing,
+                    "Failed to retrieve pending messages.",
+                    ex)
+
+                Return New List(Of TellMessageData)()
+            End Try
         End Function
 
         ''' <summary>
@@ -62,15 +108,32 @@ Namespace Classes.BotOutput.TellServiceHandler
         ''' </summary>
         ''' <returns>True if the database exists or was successfully created; otherwise, false.</returns>
         Private Shared Async Function CheckDatabaseExistenceAsync() As Task(Of Boolean)
-            If Not File.Exists(GetDatabaseTellMessagesPath()) Then
-                Dim success As Boolean = Await CreateDatabaseAsync()
+            Try
+                If Not File.Exists(GetDatabaseTellMessagesPath()) Then
+                    Dim success As Boolean = Await CreateDatabaseAsync().ConfigureAwait(False)
 
-                If Not success Then
-                    Throw New Exception("Failed to create database.")
+                    If Not success Then
+                        ErrorUtils.HandleExceptionMessage(
+                            "TellMessageRetrieverService",
+                            NameOf(CheckDatabaseExistenceAsync),
+                            Nothing,
+                            "Database file missing and creation failed.",
+                            New Exception("CreateDatabaseAsync returned False"))
+                        Return False
+                    End If
                 End If
-            End If
 
-            Return True
+                Return True
+            Catch ex As Exception
+                LogWithTimestamp($"Error checking database {ex.Message}")
+                ErrorUtils.HandleExceptionMessage(
+                    "TellMessageRetrieverService",
+                    NameOf(CheckDatabaseExistenceAsync),
+                    Nothing,
+                    "Error during database existence check.",
+                    ex)
+                Return False
+            End Try
         End Function
 
         ''' <summary>
@@ -80,18 +143,25 @@ Namespace Classes.BotOutput.TellServiceHandler
         Private Shared Async Function CreateDatabaseAsync() As Task(Of Boolean)
             Try
                 Using connection As New SQLiteConnection(ConnectionString)
-                    Await connection.OpenAsync()
+                    Await connection.OpenAsync().ConfigureAwait(False)
 
                     Using command As New SQLiteCommand(connection)
                         command.CommandText = "CREATE TABLE IF NOT EXISTS TellMessages (Username TEXT, UserId TEXT, RequestDisplayName TEXT, RequestUserId TEXT, Message TEXT, Date TEXT)"
-                        Await command.ExecuteNonQueryAsync()
+                        Await command.ExecuteNonQueryAsync().ConfigureAwait(False)
                     End Using
 
-                    Await connection.CloseAsync()
+                    Await connection.CloseAsync().ConfigureAwait(False)
                 End Using
 
                 Return True
             Catch ex As Exception
+                LogWithTimestamp($"Error creating database {ex.Message}")
+                ErrorUtils.HandleExceptionMessage(
+                    "TellMessageRetrieverService",
+                    NameOf(CreateDatabaseAsync),
+                    Nothing,
+                    "Failed to initialize SQLite database table.",
+                    ex)
                 Return False
             End Try
         End Function
@@ -104,47 +174,67 @@ Namespace Classes.BotOutput.TellServiceHandler
         Private Shared Async Function ReadMessagesFromDatabase(command As SQLiteCommand) As Task(Of List(Of TellMessageData))
             Dim messages As New List(Of TellMessageData)
             Try
-                Using reader = Await command.ExecuteReaderAsync()
-                    While Await reader.ReadAsync()
+                Using reader = Await command.ExecuteReaderAsync().ConfigureAwait(False)
+                    While Await reader.ReadAsync().ConfigureAwait(False)
                         Dim messageData As New TellMessageData With {
-                            .Username = reader("Username").ToString(),
-                            .UserId = ULong.Parse(reader("UserId").ToString()),
-                            .RequestDisplayName = reader("RequestDisplayName").ToString(),
-                            .RequestUserId = ULong.Parse(reader("RequestUserId").ToString()),
-                            .Message = reader("Message").ToString(),
-                            .Date = reader("Date").ToString()
-                        }
+                                    .Username = reader("Username").ToString(),
+                                    .UserId = ULong.Parse(reader("UserId").ToString()),
+                                    .RequestDisplayName = reader("RequestDisplayName").ToString(),
+                                    .RequestUserId = ULong.Parse(reader("RequestUserId").ToString()),
+                                    .Message = reader("Message").ToString(),
+                                    .Date = reader("Date").ToString()
+                                }
                         messages.Add(messageData)
                     End While
                 End Using
             Catch ex As Exception
-                Console.WriteLine($"Error retrieving messages: {ex.Message}")
+                LogWithTimestamp($"Error reading from database: {ex.Message}")
             End Try
             Return messages
         End Function
 
         ''' <summary>
-        ''' Deletes all tell messages by a specified username from the database.
+        ''' Deletes all tell messages matching any of the specified target User or Role IDs from the database.
         ''' </summary>
-        ''' <param name="username">The username whose messages should be deleted.</param>
+        ''' <param name="targetIds">The target IDs whose messages should be removed after delivery.</param>
         ''' <returns>A task representing the asynchronous operation.</returns>
-        Private Shared Async Function DeleteMessagesByUsername(username As String) As Task
+        Private Shared Async Function DeleteMessagesByTargetIdsAsync(targetIds As List(Of ULong)) As Task
             Try
-                Using connection As New SQLiteConnection(ConnectionString)
-                    Await connection.OpenAsync()
+                Dim idStrings = targetIds.Select(Function(id) id.ToString()).ToList()
+                Dim inClause = String.Join(",", idStrings.Select(Function(id, idx) $"@id{idx}"))
 
-                    Const deleteSql = "DELETE FROM TellMessages WHERE Username = @Username"
+                Using connection As New SQLiteConnection(ConnectionString)
+                    Await connection.OpenAsync().ConfigureAwait(False)
+
+                    Dim deleteSql = $"DELETE FROM TellMessages WHERE UserId IN ({inClause})"
 
                     Using deleteCommand As New SQLiteCommand(deleteSql, connection)
-                        deleteCommand.Parameters.AddWithValue("@Username", username)
-                        Await deleteCommand.ExecuteNonQueryAsync()
+                        For i As Integer = 0 To idStrings.Count - 1
+                            deleteCommand.Parameters.AddWithValue($"@id{i}", idStrings(i))
+                        Next
+
+                        Await deleteCommand.ExecuteNonQueryAsync().ConfigureAwait(False)
                     End Using
 
-                    Await connection.CloseAsync()
+                    Await connection.CloseAsync().ConfigureAwait(False)
                 End Using
             Catch ex As Exception
-                Console.WriteLine($"Error deleting messages for user {username}: {ex.Message}")
+                LogWithTimestamp($"Error deleting pending messages: {ex.Message}")
+                ErrorUtils.HandleExceptionMessage(
+                    "TellMessageRetrieverService",
+                    NameOf(DeleteMessagesByTargetIdsAsync),
+                    Nothing,
+                    "Failed to delete delivered tell messages.",
+                    ex)
             End Try
         End Function
+
+        ''' <summary>
+        ''' Logs a message to the console with the standard time format.
+        ''' </summary>
+        ''' <param name="message">The message to log.</param>
+        Private Shared Sub LogWithTimestamp(message As String)
+            Logger.WriteLogToConsole(message)
+        End Sub
     End Class
 End Namespace

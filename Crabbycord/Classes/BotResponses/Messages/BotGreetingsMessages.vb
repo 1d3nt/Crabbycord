@@ -8,7 +8,7 @@
     ''' It includes various types of greetings to ensure a friendly and engaging interaction with the users.
     ''' </remarks>
 
-    Friend Class BotGreetingsMessages
+    Friend MustInherit Class BotGreetingsMessages
 
         ''' <summary>
         ''' Gets an array of greeting messages that the bot can reply with.

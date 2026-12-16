@@ -9,7 +9,7 @@
     ''' <para>This class is not actively maintained and is provided as is.</para>
     ''' <para>Note: This class does not adhere to the Single Responsibility Principle (SRP) as it will be deleted soon.</para>
     ''' </remarks>
-    Friend Class AddDiscordMeme
+    Friend MustInherit Class AddDiscordMeme
 
         ''' <summary>
         ''' Represents the separator used for splitting strings.

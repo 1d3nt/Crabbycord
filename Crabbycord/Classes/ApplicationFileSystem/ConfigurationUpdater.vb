@@ -6,7 +6,7 @@
     ''' <remarks>
     ''' This class allows updating the configuration with the loaded bot secrets.
     ''' </remarks>
-    Friend Class ConfigurationUpdater
+    Friend MustInherit Class ConfigurationUpdater
 
         ''' <summary>
         ''' Updates the configuration with the loaded bot secrets.
