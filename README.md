@@ -52,7 +52,7 @@ Admins can switch the default AI provider while Crabby is running. The provider 
 | `.toggle-gemini` | Enable or disable Gemini. |
 | `.show-telemetry` | Post the latest AI telemetry report in the current channel. |
 
-Crabby also supports web searches. Google Custom Search, Gemini and YouTube have separate configuration fields. If YouTube works but Gemini doesn’t, check `GeminiApiKey` before changing the YouTube key.
+Crabby also supports web searches. Gemini uses `geminiApiKey` and YouTube uses `googleApiKey`.
 
 ## Media requests
 
@@ -96,76 +96,63 @@ Crabbycord is a Windows application written in VB.NET. The [project file](Crabby
 > [!IMPORTANT]
 > This build expects a full set of integration settings. Read the [configuration checks](Crabbycord/Classes/ApplicationFileSystem/BotConfiguration.vb) before starting. Disabling a feature in Discord doesn’t remove its startup configuration requirements.
 
-### 1. Prepare the build
+### 1. Find the Secrets folder
 
-Run these commands in PowerShell from the folder containing `Crabbycord.sln`. The project references a JSON file at build time. This creates an empty placeholder only if the file is missing.
-
-```powershell
-$resource = '.\Crabbycord\Resources\secrets.json'
-if (-not (Test-Path -LiteralPath $resource)) {
-    Set-Content -LiteralPath $resource -Value '{}' -Encoding Ascii
-}
-
-dotnet restore .\Crabbycord\Crabbycord.vbproj
-dotnet build .\Crabbycord\Crabbycord.vbproj -c Release --no-restore
-```
-
-> [!WARNING]
-> The build embeds `Resources\secrets.json` in the application. Keep that file free of real credentials. If it already exists, check it **before building**. Treat any binary built with real credentials as sensitive.
-
-### 2. Configure the running bot
-
-Under the folder containing `Crabbycord.exe`, create the following layout. Keep the real settings in the runtime copy of `secrets.json`.
+Start in the folder containing `Crabbycord.exe`. Crabby reads **`Crabbycord\Secrets\secrets.json`** from there. A standard Release build looks like this inside the project folder.
 
 ```text
-Crabbycord.exe
-Crabbycord/
-├── Secrets/
-│   └── secrets.json
-└── DiscordData/
+bin\Release\net10.0-windows7.0\
+├── Crabbycord.exe
+└── Crabbycord\
+    ├── Secrets\
+    │   └── secrets.json
+    └── DiscordData\
 ```
 
-The startup code in this repository creates the file from the embedded resource only when the runtime file is missing. Put your settings in place before the first launch. Debug, Release and deployed copies have separate output folders. When you rotate a key, update each runtime copy that uses it and restart the affected bot.
+For a Debug build, replace `Release` with `Debug`. If you deploy the application elsewhere, keep the same layout relative to the executable.
 
-<details>
-<summary><strong>Show the runtime secrets.json template</strong></summary>
+### 2. Set up secrets.json
 
-Fill in the URLs, tokens and empty strings. The [startup validator](Crabbycord/Classes/ApplicationFileSystem/BotSecretsValidator.vb) requires both named server entries below. If you use different names, update the corresponding checks and server lookups in your own build. The property `TautulliBaseUrlBaseUrl` is spelled that way in the current source. Include `/api/v1` in the Seerr base URL.
+The template below preserves the field names, capitalisation and nesting of the Release configuration. All values are blank. Fill in your own Discord tokens, command prefixes, keys and URLs before starting Crabby. Use `.` for the command examples in this guide.
+
+- The [startup validator](Crabbycord/Classes/ApplicationFileSystem/BotSecretsValidator.vb) expects both `squatjuice` and `secondserver`. Changing these names also requires updating the corresponding server lookups.
+- Keep the spelling `TautulliBaseUrlBaseUrl` and include `/api/v1` in `SeerrBaseUrl`.
+- Google Custom Search is retained for historical reference. The validator still expects non-empty strings for `googleCustomSearchEngineId` and `googleCustomSearchApiKey`. You can enter `legacy` in both fields.
 
 ```json
 {
-  "Discord": {
-    "Servers": {
+  "discord": {
+    "servers": {
       "squatjuice": {
         "token": "",
-        "prefix": "."
+        "prefix": ""
       },
       "secondserver": {
         "token": "",
-        "prefix": "."
+        "prefix": ""
       }
     }
   },
-  "GoogleApiKey": "",
-  "GoogleCustomSearchEngineId": "",
-  "GoogleCustomSearchApiKey": "",
-  "ChatGptApiKey": "",
-  "GeminiApiKey": "",
-  "OpenWeatherApiKey": "",
-  "CuttlyApiKey": "",
-  "OmdbApiKey": "",
-  "NgrokApiKey": "",
-  "DiscordLogoUrl": "",
-  "ImgFlipApiKeyUnmaintained": "",
-  "TwitchClientId": "",
-  "TwitchApiKey": "",
-  "PlexServerBaseUrl": "https://plex.example.com",
+  "googleApiKey": "",
+  "chatGptApiKey": "",
+  "openWeatherApiKey": "",
+  "cuttlyApiKey": "",
+  "omdbApiKey": "",
+  "ngrokApiKey": "",
+  "discordLogoUrl": "",
+  "imgflipApiKeyUnmaintained": "",
+  "twitchClientId": "",
+  "twitchApiKey": "",
+  "PlexServerBaseUrl": "",
   "PlexApiKey": "",
-  "TautulliBaseUrlBaseUrl": "https://tautulli.example.com",
+  "TautulliBaseUrlBaseUrl": "",
   "TautulliApiKey": "",
-  "SeerrBaseUrl": "https://seerr.example.com/api/v1",
-  "SeerrApiKey": "",
-  "WeatherPosters": {
+  "googleCustomSearchEngineId": "",
+  "googleCustomSearchApiKey": "",
+  "geminiApiKey": "",
+  "SeerrBaseUrl": "",
+  "seerrApiKey": "",
+  "weatherPosters": {
     "clear": "",
     "clouds": "",
     "rain": "",
@@ -177,7 +164,19 @@ Fill in the URLs, tokens and empty strings. The [startup validator](Crabbycord/C
 }
 ```
 
-</details>
+#### Building from source
+
+The [project file](Crabbycord/Crabbycord.vbproj) also requires a build resource named `Resources\secrets.json` inside the project folder. In the version published here, you can use the blank template for that resource and put the completed file in the runtime folder above before first launch. This version only creates the runtime file if it is missing.
+
+> [!WARNING]
+> Builds with automatic secrets synchronisation replace a differing runtime file with the validated embedded configuration on startup. For those builds, update the private resource before rebuilding. Anyone with the compiled application can extract embedded credentials. Keep populated files and credential-bearing builds private.
+
+Run these commands from the solution folder.
+
+```powershell
+dotnet restore .\Crabbycord\Crabbycord.vbproj
+dotnet build .\Crabbycord\Crabbycord.vbproj -c Release --no-restore
+```
 
 ### 3. Start and test
 
