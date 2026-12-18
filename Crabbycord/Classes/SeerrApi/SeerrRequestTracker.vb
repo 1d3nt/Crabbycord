@@ -50,7 +50,12 @@ Namespace Classes.SeerrApi
                 state.MediaStatus = media.Value(Of Integer?)("status").GetValueOrDefault()
 
                 If includeDownloadProgress Then
-                    ReadDownloadProgress(media, state)
+                    Try
+                        ReadDownloadProgress(media, state)
+                    Catch ex As Exception When TypeOf ex Is FormatException OrElse TypeOf ex Is InvalidCastException OrElse
+                                               TypeOf ex Is OverflowException OrElse TypeOf ex Is JsonException
+                        state.Downloads.Clear()
+                    End Try
                 End If
 
                 If IsAvailable(media, state) AndAlso Not state.CompletedAt.HasValue Then
@@ -82,13 +87,16 @@ Namespace Classes.SeerrApi
                     Continue For
                 End If
 
+                Dim estimated As DateTimeOffset
+                Dim hasEstimate = DateTimeOffset.TryParse(item.Value(Of String)("estimatedCompletionTime"), estimated)
+
                 state.Downloads.Add(New DownloadProgressItem With {
                     .Title = item.Value(Of String)("title"),
                     .Status = item.Value(Of String)("status"),
                     .Size = item.Value(Of Long?)("size"),
                     .SizeLeft = item.Value(Of Long?)("sizeLeft"),
                     .TimeLeft = item.Value(Of String)("timeLeft"),
-                    .EstimatedCompletionTime = item.Value(Of DateTimeOffset?)("estimatedCompletionTime"),
+                    .EstimatedCompletionTime = If(hasEstimate, CType(estimated, DateTimeOffset?), Nothing),
                     .Episode = episode
                 })
             Next

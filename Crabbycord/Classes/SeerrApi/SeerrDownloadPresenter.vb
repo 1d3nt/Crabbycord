@@ -94,8 +94,9 @@ Namespace Classes.SeerrApi
         ''' </summary>
         ''' <param name="state">The accepted Seerr request.</param>
         ''' <param name="notice">The Discord message that acknowledges the request.</param>
+        ''' <param name="replacementSummary">The deletion and replacement details for a managed film request.</param>
         ''' <returns>A task representing the acknowledgement and tracking setup.</returns>
-        Private Async Function AcknowledgeAcceptedRequestAsync(state As RequestTrackingState, notice As DiscordMessage) As Task
+        Friend Async Function AcknowledgeAcceptedRequestAsync(state As RequestTrackingState, notice As DiscordMessage, Optional replacementSummary As String = Nothing) As Task
             Dim now = DateTimeOffset.UtcNow
             Dim notification As New SeerrPendingNotification With {
                 .RequestId = state.RequestId,
@@ -126,10 +127,21 @@ Namespace Classes.SeerrApi
                 status &= $"{Environment.NewLine}Tracking will continue while Crabby is running, but restart recovery could not be confirmed."
             End If
 
+            Dim progress As SeerrReplacementProgress = Nothing
+
             Try
-                Await notice.ModifyAsync(New DiscordMessageBuilder With {.Content = status}).ConfigureAwait(False)
+                If replacementSummary Is Nothing Then
+                    Await notice.ModifyAsync(New DiscordMessageBuilder With {.Content = status}).ConfigureAwait(False)
+                Else
+                    If Not trackingSaved Then
+                        replacementSummary &= " Tracking may not resume after a restart."
+                    End If
+
+                    progress = New SeerrReplacementProgress(notice, replacementSummary)
+                    Await progress.UpdateAsync(state).ConfigureAwait(False)
+                End If
             Finally
-                SeerrNotificationMonitor.Start(BotInstance.MClient, _client, notification, trackingSaved)
+                SeerrNotificationMonitor.Start(BotInstance.MClient, _client, notification, trackingSaved, progress:=progress)
             End Try
         End Function
 

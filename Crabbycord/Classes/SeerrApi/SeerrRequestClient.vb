@@ -82,6 +82,17 @@ Namespace Classes.SeerrApi
         End Function
 
         ''' <summary>
+        ''' Reads a page of existing film requests for administrative previews.
+        ''' </summary>
+        ''' <param name="offset">The number of request records to skip.</param>
+        ''' <returns>The request list and pagination information.</returns>
+        ''' <exception cref="HttpRequestException">Seerr rejected the lookup.</exception>
+        Friend Function GetFilmRequestsAsync(offset As Integer) As Task(Of JObject)
+            Return SendAsync(HttpMethod.Get, $"/request?mediaType=movie&take=50&skip={offset}")
+        End Function
+
+
+        ''' <summary>
         ''' Retrieves a submitted request's current state.
         ''' </summary>
         ''' <param name="requestId">The Seerr request identifier.</param>
@@ -272,6 +283,41 @@ Namespace Classes.SeerrApi
                     End If
 
                     Return JObject.Parse(body)
+                End Using
+            End Using
+        End Function
+
+        ''' <summary>
+        ''' Deletes a confirmed film request after rechecking its identity and destination.
+        ''' </summary>
+        ''' <param name="item">The exact film and request shown to the administrator.</param>
+        ''' <returns>True only when Seerr confirms the deletion with HTTP 204.</returns>
+        ''' <exception cref="InvalidOperationException">The request has changed since confirmation.</exception>
+        ''' <exception cref="HttpRequestException">The request could not be retrieved or deleted.</exception>
+        Friend Async Function DeleteFilmRequestAsync(item As SeerrFilmRequest) As Task(Of Boolean)
+            Dim requestId = item.Request.Value(Of Integer)("id")
+            If requestId <= 0 OrElse item.Film.Id <= 0 OrElse item.Film.MediaType <> "movie" Then
+                Throw New InvalidOperationException("Invalid film request.")
+            End If
+
+            Dim current = Await GetRequestAsync(requestId).ConfigureAwait(False)
+            If current.Value(Of String)("type") <> "movie" OrElse
+               If(current.SelectToken("media.tmdbId")?.ToObject(Of Integer)(), 0) <> item.Film.Id Then
+                Throw New InvalidOperationException("The film no longer matches the selection.")
+            End If
+
+            For Each field In {"id", "type", "media.tmdbId", "status", "serverId", "is4k", "createdAt", "requestedBy.id", "updatedAt"}
+                If Not JToken.DeepEquals(item.Request.SelectToken(field), current.SelectToken(field)) Then
+                    Throw New InvalidOperationException("The selected request changed.")
+                End If
+            Next
+
+            Using request As New HttpRequestMessage(HttpMethod.Delete, $"{_baseUrl}/request/{requestId}")
+                request.Headers.Add("X-Api-Key", _apiKey)
+                Using response = Await _httpClient.SendAsync(request).ConfigureAwait(False)
+                    response.EnsureSuccessStatusCode()
+
+                    Return response.StatusCode = Net.HttpStatusCode.NoContent
                 End Using
             End Using
         End Function

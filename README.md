@@ -73,6 +73,14 @@ That example shows the notification format. Availability comes from Seerr. Crabb
 - The standard allowance is **five requests per UK calendar day**. Configured owners are exempt.
 - The quota and pending notifications live in separate databases. A new day resets the allowance while unfinished requests continue to be monitored.
 
+### Managing film requests
+
+The bot creator and guild owner can use `crabby delete <film>` to remove a Seerr request or `crabby -dr <film>` to delete it and submit a new request. Select the correct film if several match. Check the year, library and request number before pressing **Yes**. Only the initiating administrator can confirm, and the prompt expires after 60 seconds.
+
+Deletion is permanent even if the replacement fails. Crabby checks the original non-4K Adults or Kids destination before requesting the film again with that library’s defaults. Deleting a Seerr request does not guarantee that Radarr will stop an active download.
+
+Crabby updates the replacement embed when Seerr reports a change in status or download progress. The confirmation shows the old and new request numbers. The administrator who confirmed the replacement receives the completion notification.
+
 ## Birthdays
 
 | Command | Result |
@@ -166,10 +174,10 @@ The template below preserves the field names, capitalisation and nesting of the 
 
 #### Building from source
 
-The [project file](Crabbycord/Crabbycord.vbproj) also requires a build resource named `Resources\secrets.json` inside the project folder. In the version published here, you can use the blank template for that resource and put the completed file in the runtime folder above before first launch. This version only creates the runtime file if it is missing.
+The [project file](Crabbycord/Crabbycord.vbproj) embeds `Resources\secrets.json` from the project folder. Save the completed template there privately before building. On startup, Crabby creates the runtime file shown above or replaces it if its text differs. An identical file stays untouched. Malformed or incomplete replacement settings fail startup validation before the existing file is replaced.
 
 > [!WARNING]
-> Builds with automatic secrets synchronisation replace a differing runtime file with the validated embedded configuration on startup. For those builds, update the private resource before rebuilding. Anyone with the compiled application can extract embedded credentials. Keep populated files and credential-bearing builds private.
+> A rebuild can overwrite server-specific edits on the next launch. Update the private resource first and rebuild each configuration you use. Anyone with the compiled application can extract embedded credentials. Keep populated files and credential-bearing builds private.
 
 Run these commands from the solution folder.
 
@@ -182,13 +190,13 @@ dotnet build .\Crabbycord\Crabbycord.vbproj -c Release --no-restore
 
 Review the server-specific channel, role and owner settings in [AppConfig.vb](Crabbycord/Classes/ApplicationFileSystem/AppConfig.vb) and the [Seerr quota store](Crabbycord/Classes/SeerrApi/SeerrRequestQuotaStore.vb). Give Crabby access to the channels it uses. Prefix commands need access to message content, and birthday topic edits need permission to manage the channel.
 
-Release builds register Crabby for Windows startup. For a manual test without that registration, build with `-c Debug` and configure that output folder instead.
+Release builds register Crabby for Windows startup. For a manual test without that registration, build with `-c Debug` using the correct private resource.
 
 Start `Crabbycord.exe` and try `.ping` in a test channel. Then try `.birthday list` and `.recentlyadded` to check the local database and Plex connection separately.
 
 ### Updating an installation
 
-Stop Crabby and back up the existing `Crabbycord` data folder. Copy the new Release program files, DLLs and runtime subfolders together. Preserve the destination’s `Crabbycord\Secrets` and `Crabbycord\DiscordData` folders, then restart the bot.
+Stop Crabby and back up the existing `Crabbycord` data folder. Copy the new Release program files, DLLs and runtime subfolders together. Preserve the destination’s `Crabbycord\Secrets` and `Crabbycord\DiscordData` folders, then restart the bot. The embedded settings take precedence on startup.
 
 Keep **System.Data.SQLite pinned to 1.0.119** and deploy its matching native dependencies with the application.
 

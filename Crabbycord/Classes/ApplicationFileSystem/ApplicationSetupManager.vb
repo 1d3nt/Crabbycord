@@ -21,7 +21,7 @@ Namespace Classes.ApplicationFileSystem
                     Return
                 End If
 
-                FileInitializer.EnsureFileExists(GetBotSecretsFilePath(), secrets)
+                FileInitializer.SynchronizeSecrets(GetBotSecretsFilePath(), secrets)
                 FileInitializer.EnsureFileExists(GetNgrokExecutablePath(), ngrok) 
 
                 Logger.WriteLogToConsole(Application_Setup_Success)

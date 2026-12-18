@@ -22,6 +22,8 @@ Namespace Classes.BotOutput
                 {CreateCommandRegex("cw"), Sub(context) RunTask(HandleChatGptWebSearch(context), "ChatGPT Web")},
                 {CreateCommandRegex("gemini"), Sub(context) RunTask(HandleGeminiSearch(context), "Gemini")},
                 {CreateCommandRegex("gw"), Sub(context) RunTask(HandleGeminiWebSearch(context), "Gemini Web")},
+                {CreateCommandRegex("delete", allowEmpty:=True), Sub(context) RunTask(HandleSeerrDelete(context), "Seerr delete")},
+                {CreateCommandRegex("-dr", allowEmpty:=True), Sub(context) RunTask(HandleSeerrDeleteAndRequest(context), "Seerr re-request")},
                 {CreateCommandRegex("request"), Sub(context) RunTask(HandleSeerrSearch(context), "Seerr")}
             }
 
@@ -296,15 +298,41 @@ Namespace Classes.BotOutput
         End Function
 
         ''' <summary>
+        ''' Asks the administrator to confirm deletion of an existing film request.
+        ''' </summary>
+        ''' <param name="botInteractionContext">The member, channel and command text.</param>
+        ''' <returns>A task representing the deletion interaction.</returns>
+        Private Shared Async Function HandleSeerrDelete(botInteractionContext As BotInteractionContext) As Task
+            Dim rawMessage As String = botInteractionContext.Message
+            Dim title As String = Replace(rawMessage, "^\s*delete(?:\s+|$)", "", RegexOptions.IgnoreCase).Trim()
+
+            Await SeerrApi.SeerrRequestPreview.ShowAsync(botInteractionContext, title, repeat:=False).ConfigureAwait(False)
+        End Function
+
+        ''' <summary>
+        ''' Asks the administrator to confirm deleting and re-requesting a film.
+        ''' </summary>
+        ''' <param name="botInteractionContext">The member, channel and command text.</param>
+        ''' <returns>A task representing the delete and re-request interaction.</returns>
+        Private Shared Async Function HandleSeerrDeleteAndRequest(botInteractionContext As BotInteractionContext) As Task
+            Dim rawMessage As String = botInteractionContext.Message
+            Dim title As String = Replace(rawMessage, "^\s*-dr(?:\s+|$)", "", RegexOptions.IgnoreCase).Trim()
+
+            Await SeerrApi.SeerrRequestPreview.ShowAsync(botInteractionContext, title, repeat:=True).ConfigureAwait(False)
+        End Function
+
+        ''' <summary>
         ''' Generates a regex to match commands at the start of a message.
         ''' </summary>
-        ''' <param name="command">The command to match, e.g., "YouTube", "Temp", "Wind".</param>
+        ''' <param name="command">The literal command name.</param>
+        ''' <param name="allowEmpty">True to route a bare command to its usage prompt.</param>
         ''' <returns>
         ''' A <see cref="Regex"/> object set to ignore case and compiled for performance, 
         ''' designed to match the specified command followed by any content.
         ''' </returns>
-        Private Shared Function CreateCommandRegex(command As String) As Regex
-            Dim pattern As String = $"(?<=^\b{command} ).*$"
+        Private Shared Function CreateCommandRegex(command As String, Optional allowEmpty As Boolean = False) As Regex
+            Dim keyword = Regex.Escape(command)
+            Dim pattern = If(allowEmpty, $"^\s*{keyword}(?=\s|$)", $"(?<=^{keyword} ).*$")
 
             Return Instance.GetRegex(pattern, RegexOptions.IgnoreCase)
         End Function

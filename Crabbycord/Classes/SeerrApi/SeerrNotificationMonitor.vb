@@ -23,10 +23,11 @@ Namespace Classes.SeerrApi
         ''' <param name="notification">The request and its delivery context.</param>
         ''' <param name="persisted">Whether the notification has been saved.</param>
         ''' <param name="resuming">Whether Discord may already have received the terminal message.</param>
+        ''' <param name="progress">The original replacement embed, if this is a replacement request.</param>
         Friend Shared Sub Start(discord As DiscordClient, client As SeerrRequestClient, notification As SeerrPendingNotification,
-                                persisted As Boolean, Optional resuming As Boolean = False)
+                                persisted As Boolean, Optional resuming As Boolean = False, Optional progress As SeerrReplacementProgress = Nothing)
             If ActiveRequests.TryAdd(notification.RequestId, 0) Then
-                Dim monitoringTask As Task = MonitorAsync(discord, client, notification, persisted, resuming)
+                Dim monitoringTask As Task = MonitorAsync(discord, client, notification, persisted, resuming, progress)
             End If
         End Sub
 
@@ -70,9 +71,10 @@ Namespace Classes.SeerrApi
         ''' <param name="notification">The request and its delivery context.</param>
         ''' <param name="persisted">Whether updates can be saved to the database.</param>
         ''' <param name="resuming">Whether an earlier worker may have sent the notification.</param>
+        ''' <param name="progress">The replacement status message to update when progress changes.</param>
         ''' <returns>A task representing the notification worker.</returns>
         Private Shared Async Function MonitorAsync(discord As DiscordClient, client As SeerrRequestClient, notification As SeerrPendingNotification,
-                                                   persisted As Boolean, resuming As Boolean) As Task
+                                                   persisted As Boolean, resuming As Boolean, progress As SeerrReplacementProgress) As Task
             Try
                 Dim state = RestoreTrackingState(notification)
                 Dim tracker As New SeerrRequestTracker(client)
@@ -81,10 +83,18 @@ Namespace Classes.SeerrApi
                 Dim sentMessage As DiscordMessage = Nothing
                 Dim checkHistory = resuming
 
+                If resuming Then
+                    progress = Await SeerrReplacementProgress.RestoreAsync(discord, notification).ConfigureAwait(False)
+                End If
+
                 Do
                     Dim delay = nextCheck - DateTimeOffset.UtcNow
                     If delay > TimeSpan.Zero Then
                         Await Task.Delay(delay).ConfigureAwait(False)
+                    End If
+
+                    If Not ActiveRequests.ContainsKey(notification.RequestId) Then
+                        Return
                     End If
 
                     Dim lastError As String = Nothing
@@ -92,8 +102,16 @@ Namespace Classes.SeerrApi
                     Try
                         If sentMessage Is Nothing Then
                             If Not state.CompletedAt.HasValue AndAlso state.RequestStatus <> 3 AndAlso state.RequestStatus <> 4 Then
-                                Await tracker.RefreshAsync(state, includeDownloadProgress:=False).ConfigureAwait(False)
+                                Await tracker.RefreshAsync(state, includeDownloadProgress:=(progress IsNot Nothing)).ConfigureAwait(False)
                                 successfulCheck = state.LastCheckedAt
+                            End If
+
+                            If progress IsNot Nothing AndAlso ActiveRequests.ContainsKey(notification.RequestId) Then
+                                Try
+                                    Await progress.UpdateAsync(state).ConfigureAwait(False)
+                                Catch ex As Exception
+                                    Logger.WriteLogToConsole($"Seerr #{state.RequestId} progress edit failed ({ex.GetType().Name}).")
+                                End Try
                             End If
 
                             If state.CompletedAt.HasValue OrElse state.RequestStatus = 3 OrElse state.RequestStatus = 4 Then
@@ -108,6 +126,10 @@ Namespace Classes.SeerrApi
                                 End If
 
                                 If sentMessage Is Nothing Then
+                                    If Not ActiveRequests.ContainsKey(notification.RequestId) Then
+                                        Return
+                                    End If
+
                                     checkHistory = True
                                     sentMessage = Await SendNotificationAsync(channel, notification.DiscordUserId, state, marker).ConfigureAwait(False)
                                 End If
@@ -243,6 +265,18 @@ Namespace Classes.SeerrApi
             End While
 
             Return Nothing
+        End Function
+
+        ''' <summary>
+        ''' Stops polling a deleted request and removes it from startup recovery.
+        ''' </summary>
+        ''' <param name="requestId">The request whose deletion Seerr confirmed.</param>
+        ''' <returns>A task representing notification cleanup.</returns>
+        Friend Shared Function StopTrackingAsync(requestId As Integer) As Task
+            Dim ignored As Byte
+            ActiveRequests.TryRemove(requestId, ignored)
+
+            Return SeerrPendingNotificationStore.RemovePendingAsync(requestId)
         End Function
     End Class
 End Namespace

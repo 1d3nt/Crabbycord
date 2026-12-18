@@ -314,5 +314,27 @@ Namespace Classes.SeerrApi
         Private Shared Sub LogWithTimestamp(message As String)
             Logger.WriteLogToConsole(message)
         End Sub
+
+        ''' <summary>
+        ''' Removes only the unfinished notification for a confirmed Seerr deletion.
+        ''' </summary>
+        ''' <param name="requestId">The deleted request identifier.</param>
+        ''' <returns>A task representing the database update.</returns>
+        ''' <exception cref="SQLiteException">The notification record could not be removed.</exception>
+        Friend Shared Async Function RemovePendingAsync(requestId As Integer) As Task
+            Await CheckDatabaseExistenceAsync().ConfigureAwait(False)
+
+            Const commandText As String = "DELETE FROM SeerrPendingNotifications
+                WHERE RequestId = @RequestId AND NotifiedAtUtc IS NULL"
+
+            Using connection As New SQLiteConnection(ConnectionString)
+                Await connection.OpenAsync().ConfigureAwait(False)
+
+                Using command As New SQLiteCommand(commandText, connection)
+                    command.Parameters.AddWithValue("@RequestId", requestId)
+                    Await command.ExecuteNonQueryAsync().ConfigureAwait(False)
+                End Using
+            End Using
+        End Function
     End Class
 End Namespace

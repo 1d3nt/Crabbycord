@@ -15,23 +15,34 @@
         ''' </returns>
         Public Shared Async Function HasLoadedBotSecrets() As Task(Of Boolean)
             Dim botConfig As BotConfiguration = Await BotSecretsReader.GetBotSecrets().ConfigureAwait(false)
-            Return ValidateBotSecrets(botConfig)
+            If Not ValidateBotSecrets(botConfig) Then
+                Return False
+            End If
+
+            ConfigurationUpdater.UpdateConfiguration(botConfig)
+
+            Return True
         End Function
 
         ''' <summary>
-        ''' Validates the bot secrets.
+        ''' Checks the required server entries and settings without changing the active configuration.
         ''' </summary>
-        ''' <param name="botConfig">The bot configuration to validate.</param>
-        ''' <returns>True if the bot secrets are valid, otherwise False.</returns>
-        Private Shared Function ValidateBotSecrets(botConfig As BotConfiguration) As Boolean
-            If Not AreBotSecretsValid(botConfig) Then Return False
-            If Not IsServerConfigValid(botConfig, "squatjuice") Then Return False
-            If Not IsServerConfigValid(botConfig, "secondserver") Then Return False
-            If botConfig.AreAllKeysLoaded() Then
-                ConfigurationUpdater.UpdateConfiguration(botConfig)
-                Return True
+        ''' <param name="botConfig">The configuration to check.</param>
+        ''' <returns>True if both server entries and all required settings are present.</returns>
+        Friend Shared Function ValidateBotSecrets(botConfig As BotConfiguration) As Boolean
+            If Not AreBotSecretsValid(botConfig) Then
+                Return False
             End If
-            Return False
+
+            If Not IsServerConfigValid(botConfig, "squatjuice") Then
+                Return False
+            End If
+
+            If Not IsServerConfigValid(botConfig, "secondserver") Then
+                Return False
+            End If
+
+            Return botConfig.AreAllKeysLoaded()
         End Function
 
         ''' <summary>

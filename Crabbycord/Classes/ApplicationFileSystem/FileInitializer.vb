@@ -35,5 +35,68 @@
             File.WriteAllBytes(filePath, templateBytes)
         End Sub
 
+        ''' <summary>
+        ''' Creates or updates the runtime secrets file from the embedded configuration.
+        ''' </summary>
+        ''' <remarks>
+        ''' Compares decoded text so a byte order mark alone does not cause a rewrite.
+        ''' Validates changed settings before replacing the file in the same directory.
+        ''' </remarks>
+        ''' <param name="filePath">The runtime path to secrets.json.</param>
+        ''' <param name="templateBytes">The configuration embedded in the current build.</param>
+        ''' <exception cref="ArgumentNullException">The embedded configuration is missing.</exception>
+        ''' <exception cref="InvalidDataException">The embedded settings are malformed or incomplete.</exception>
+        ''' <exception cref="IOException">The runtime file cannot be read or updated.</exception>
+        ''' <exception cref="UnauthorizedAccessException">Access to the secrets directory is denied.</exception>
+        Friend Shared Sub SynchronizeSecrets(filePath As String, templateBytes As Byte())
+            ArgumentException.ThrowIfNullOrWhiteSpace(filePath)
+            ArgumentNullException.ThrowIfNull(templateBytes)
+
+            Dim embeddedText As String
+
+            Using stream As New MemoryStream(templateBytes, writable:=False)
+                Using reader As New StreamReader(stream)
+                    embeddedText = reader.ReadToEnd()
+                End Using
+            End Using
+
+            If File.Exists(filePath) AndAlso String.Equals(File.ReadAllText(filePath), embeddedText, StringComparison.Ordinal) Then
+                Return
+            End If
+
+            ValidateEmbeddedSecrets(embeddedText)
+
+            Dim folder As String = Path.GetDirectoryName(Path.GetFullPath(filePath))
+            Directory.CreateDirectory(folder)
+
+            Dim temporaryPath As String = Path.Combine(folder, Path.GetRandomFileName())
+
+            Try
+                File.WriteAllBytes(temporaryPath, templateBytes)
+                File.Move(temporaryPath, filePath, overwrite:=True)
+            Finally
+                File.Delete(temporaryPath)
+            End Try
+        End Sub
+
+        ''' <summary>
+        ''' Checks the embedded configuration without including credential values in setup errors.
+        ''' </summary>
+        ''' <param name="embeddedText">The decoded JSON resource.</param>
+        ''' <exception cref="InvalidDataException">The JSON is invalid or required settings are missing.</exception>
+        Private Shared Sub ValidateEmbeddedSecrets(embeddedText As String)
+            Dim configuration As BotConfiguration
+
+            Try
+                configuration = JsonConvert.DeserializeObject(Of BotConfiguration)(embeddedText)
+            Catch ex As Newtonsoft.Json.JsonException
+                Throw New InvalidDataException("Embedded secrets.json contains invalid JSON.")
+            End Try
+
+            If Not BotSecretsValidator.ValidateBotSecrets(configuration) Then
+                Throw New InvalidDataException("Embedded secrets.json is missing required settings.")
+            End If
+        End Sub
+
     End Class
 End Namespace
