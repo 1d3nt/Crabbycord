@@ -18,7 +18,7 @@ Namespace Classes.SeerrApi
             End If
 
             If title.Length = 0 Then
-                Await context.Channel.SendMessageAsync("Use `crabby delete <film>` or `crabby -dr <film>`.").ConfigureAwait(False)
+                Await context.Channel.SendMessageAsync("Use `crabby -sd <film>` or `crabby -sdr <film>`.").ConfigureAwait(False)
                 Return
             End If
 
@@ -39,7 +39,7 @@ Namespace Classes.SeerrApi
                     Return
                 End If
 
-                Await BrowseAsync(context, result.Matches, repeat).ConfigureAwait(False)
+                Await BrowseAsync(context, result.Matches, repeat, requests).ConfigureAwait(False)
             Catch ex As Exception
                 Logger.WriteLogToConsole($"Seerr request preview failed ({ex.GetType().Name}).")
                 failure = "Could not display the Seerr result. If you confirmed a request, check Seerr before retrying."
@@ -56,8 +56,10 @@ Namespace Classes.SeerrApi
         ''' <param name="context">The original interaction.</param>
         ''' <param name="matches">Existing Seerr film requests.</param>
         ''' <param name="repeat">True to submit a replacement request after deletion.</param>
+        ''' <param name="client">Reads current film availability before confirmation.</param>
         ''' <returns>A task representing the complete button interaction.</returns>
-        Private Async Function BrowseAsync(context As BotInteractionContext, matches As List(Of SeerrFilmRequest), repeat As Boolean) As Task
+        Private Async Function BrowseAsync(context As BotInteractionContext, matches As List(Of SeerrFilmRequest),
+                                           repeat As Boolean, client As SeerrRequestClient) As Task
             Dim index As Integer = 0
             Dim message As DiscordMessage = Nothing
             Dim choosing = matches.Count > 1
@@ -68,7 +70,22 @@ Namespace Classes.SeerrApi
                 Dim item = matches(index)
                 Dim id = $"seerr-manage:{Guid.NewGuid():N}:"
                 Dim library = Await SeerrRequestLookup.GetLibraryAsync(item.Request).ConfigureAwait(False)
-                Dim builder = BuildPrompt(item, repeat, library, choosing, index, matches.Count, id)
+                Dim availabilityWarning = String.Empty
+                If repeat AndAlso Not choosing Then
+                    Dim details = Await client.GetDetailsAsync(item.Film).ConfigureAwait(False)
+                    Select Case If(details.SelectToken("mediaInfo.status")?.ToObject(Of Integer)(), 0)
+                        Case 5
+                            availabilityWarning = "⚠️ **Seerr says this film is already available.**"
+                        Case 4
+                            availabilityWarning = "⚠️ **Seerr says this film is partially available.**"
+                        Case Else
+                            If item.Request.Value(Of Integer)("status") = 5 Then
+                                availabilityWarning = "⚠️ **Seerr marks this request as completed.**"
+                            End If
+                    End Select
+                End If
+
+                Dim builder = BuildPrompt(item, repeat, library, choosing, index, matches.Count, id, availabilityWarning)
 
                 If message Is Nothing Then
                     message = Await context.Channel.SendMessageAsync(builder).ConfigureAwait(False)
@@ -146,37 +163,28 @@ Namespace Classes.SeerrApi
         ''' <param name="index">The zero-based position of the current match.</param>
         ''' <param name="count">The number of matching requests.</param>
         ''' <param name="id">The unique button prefix for this view.</param>
+        ''' <param name="availabilityWarning">The current availability warning for a replacement.</param>
         ''' <returns>The Discord message with controls for the current step.</returns>
         Friend Function BuildPrompt(item As SeerrFilmRequest, repeat As Boolean, library As String, choosing As Boolean,
-                                     index As Integer, count As Integer, id As String) As DiscordMessageBuilder
-            Dim row = item.Request
+                                     index As Integer, count As Integer, id As String,
+                                     Optional availabilityWarning As String = "") As DiscordMessageBuilder
             Dim action = If(repeat, "delete this request and submit it again", "delete this request")
             Dim question = If(choosing, $"Select a request ({index + 1} of {count}).", $"Are you sure you want to {action}?")
             If repeat AndAlso Not choosing Then
-                question &= Environment.NewLine & "Deletion is permanent even if the new request fails. The replacement uses the same library and its default settings."
-            End If
+                If availabilityWarning.Length > 0 Then
+                    question = availabilityWarning & vbLf & question
+                End If
 
-            Dim requester = If(row.SelectToken("requestedBy.displayName")?.ToString(), row.SelectToken("requestedBy.username")?.ToString())
-            Dim created As DateTimeOffset
-            Dim requestedOn = "Unknown"
-
-            If DateTimeOffset.TryParse(row.Value(Of String)("createdAt"), created) Then
-                requestedOn = $"<t:{created.ToUnixTimeSeconds()}:D>"
+                question &= vbLf & $"The new request will use the same library ({library}). " &
+                            "Deleting the request is permanent, even if Seerr rejects the new one. " &
+                            "This does not delete the existing file or guarantee a different copy."
             End If
 
             Dim embed As New DiscordEmbedBuilder()
             embed.WithTitle(If(repeat, "Delete and re-request", "Delete Seerr request"))
             embed.WithDescription($"**{item.DisplayTitle}**{Environment.NewLine}{question}")
-            embed.AddField("Request ID", $"#{row.Value(Of Integer)("id")}", True)
-            embed.AddField("Request status", StatusName(row.Value(Of Integer)("status")), True)
-            embed.AddField("Library", library, True)
-            embed.AddField("Requested by (Seerr)", If(String.IsNullOrWhiteSpace(requester), "Unknown", requester), True)
-            embed.AddField("Requested on", requestedOn, True)
+            SeerrRequestDisplay.AddDetails(embed, item, library)
             embed.WithFooter("Live action • 60 seconds to respond")
-
-            If Not String.IsNullOrWhiteSpace(item.Film.PosterPath) Then
-                embed.WithThumbnail($"https://image.tmdb.org/t/p/w342{item.Film.PosterPath}")
-            End If
 
             Dim builder As New DiscordMessageBuilder()
             builder.AddEmbed(embed)
@@ -191,28 +199,6 @@ Namespace Classes.SeerrApi
             End If
 
             Return builder
-        End Function
-
-        ''' <summary>
-        ''' Describes the request state independently of library availability.
-        ''' </summary>
-        ''' <param name="status">The Seerr request status code.</param>
-        ''' <returns>The status label shown in the embed.</returns>
-        Private Function StatusName(status As Integer) As String
-            Select Case status
-                Case 1
-                    Return "Pending"
-                Case 2
-                    Return "Approved"
-                Case 3
-                    Return "Declined"
-                Case 4
-                    Return "Failed"
-                Case 5
-                    Return "Completed"
-                Case Else
-                    Return "Unknown"
-            End Select
         End Function
     End Module
 End Namespace

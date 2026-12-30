@@ -1,3 +1,4 @@
+﻿Imports Crabbycord.Classes.Ai.PenaltyManagement
 Imports Crabbycord.Classes.BotOutput
 Imports Crabbycord.Classes.BotOutput.TellServiceHandler
 Imports Crabbycord.Classes.BotOutput.UserLastMessageHandler
@@ -337,7 +338,8 @@ Namespace Classes.BotConnection
         ''' <param name="e">Represents arguments for Guild​Created event.</param>
         Private Shared Async Function HandleGuildAvailable(sender As DiscordClient, e As GuildCreateEventArgs) As Task
             MGuild = e.Guild
-            BirthdaysHandler.BirthdayAnnouncements.Start()
+            PenaltyMonitor.Start(e.Guild)
+            BirthdaysHandler.BirthdaySchedule.Start()
             _guildMemberInfo = Await CreateGuildMembersFile(e.Guild.Id).ConfigureAwait(False)
             Dim ownerDisplayName = GetOwnerDisplayName(MGuild.Owner.Id)
             Dim membersDisplayNames = GetMembersDisplayNames(MGuild.Owner.Id, ownerDisplayName)

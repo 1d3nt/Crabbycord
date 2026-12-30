@@ -91,6 +91,15 @@ Namespace Classes.SeerrApi
             Return SendAsync(HttpMethod.Get, $"/request?mediaType=movie&take=50&skip={offset}")
         End Function
 
+        ''' <summary>
+        ''' Reads a page of film and television requests in Seerr's default order.
+        ''' </summary>
+        ''' <param name="offset">The number of records to skip.</param>
+        ''' <returns>The request rows and pagination information.</returns>
+        ''' <exception cref="HttpRequestException">Seerr rejected the lookup.</exception>
+        Friend Function GetRequestsAsync(offset As Integer) As Task(Of JObject)
+            Return SendAsync(HttpMethod.Get, $"/request?take=50&skip={offset}")
+        End Function
 
         ''' <summary>
         ''' Retrieves a submitted request's current state.
@@ -109,16 +118,18 @@ Namespace Classes.SeerrApi
         ''' <param name="discordUserId">The Discord user whose daily allowance is charged.</param>
         ''' <param name="isKids">True to select Kids; false to select Adults.</param>
         ''' <param name="confirmedDestination">The destination shown during confirmation, if supplied.</param>
+        ''' <param name="confirmedReplacement">True only after an administrator confirmed and deleted the original film request.</param>
         ''' <returns>The accepted request's tracking state.</returns>
         ''' <remarks>
         ''' Uses server defaults, non-4K, and never retries a POST automatically.
         ''' </remarks>
-        Friend Async Function SubmitAsync(result As MediaSearchResult, season As Integer?, discordUserId As ULong, isKids As Boolean, Optional confirmedDestination As SeerrDestination = Nothing) As Task(Of RequestTrackingState)
+        Friend Async Function SubmitAsync(result As MediaSearchResult, season As Integer?, discordUserId As ULong, isKids As Boolean, Optional confirmedDestination As SeerrDestination = Nothing,
+                                          Optional confirmedReplacement As Boolean = False) As Task(Of RequestTrackingState)
             Dim gate = RequestLocks.GetOrAdd($"{result.MediaType}:{result.Id}", Function(key) New SemaphoreSlim(1, 1))
             Await gate.WaitAsync().ConfigureAwait(False)
             Try
                 Dim details = Await GetDetailsAsync(result).ConfigureAwait(False)
-                ValidateSelection(result, details, season)
+                ValidateSelection(result, details, season, confirmedReplacement)
                 Dim destination = Await ResolveDestinationAsync(result.MediaType, isKids).ConfigureAwait(False)
 
                 If confirmedDestination IsNot Nothing AndAlso
@@ -201,8 +212,10 @@ Namespace Classes.SeerrApi
         ''' <param name="result">The selected search result.</param>
         ''' <param name="details">The refreshed API details.</param>
         ''' <param name="season">The TV season, or Nothing for a film.</param>
+        ''' <param name="confirmedReplacement">Allows a confirmed film replacement while Seerr still reports the previous media state.</param>
         ''' <exception cref="InvalidOperationException">The selection cannot be requested.</exception>
-        Friend Shared Sub ValidateSelection(result As MediaSearchResult, details As JObject, season As Integer?)
+        Friend Shared Sub ValidateSelection(result As MediaSearchResult, details As JObject, season As Integer?,
+                                             Optional confirmedReplacement As Boolean = False)
             If result.MediaType <> "movie" AndAlso result.MediaType <> "tv" Then
                 Throw New InvalidOperationException("Only films and TV series can be requested.")
             End If
@@ -216,7 +229,7 @@ Namespace Classes.SeerrApi
                 If season.HasValue Then
                     Throw New InvalidOperationException("A film request cannot contain a TV season.")
                 End If
-                If status >= 2 AndAlso status <= 5 Then
+                If Not confirmedReplacement AndAlso status >= 2 AndAlso status <= 5 Then
                     Throw New InvalidOperationException("This film is already requested, processing or available. No duplicate request was sent.")
                 End If
 

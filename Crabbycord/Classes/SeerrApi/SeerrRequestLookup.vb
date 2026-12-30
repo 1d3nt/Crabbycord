@@ -16,11 +16,11 @@ Namespace Classes.SeerrApi
         ''' <param name="title">The title entered by the administrator.</param>
         ''' <param name="search">Reads one page of Seerr search results.</param>
         ''' <param name="readRequests">Reads a page of requests starting at the supplied offset.</param>
-        ''' <returns>The matching requests and whether the catalogue search was limited.</returns>
+        ''' <returns>The matching requests, catalogue films and whether the catalogue search was limited.</returns>
         ''' <exception cref="InvalidDataException">Seerr returned an invalid request page.</exception>
         Friend Async Function FindAsync(title As String,
                                         search As Func(Of String, Integer, Task(Of SeerrSearchResponse)),
-                                        readRequests As Func(Of Integer, Task(Of JObject))) As Task(Of (Matches As List(Of SeerrFilmRequest), Limited As Boolean))
+                                        readRequests As Func(Of Integer, Task(Of JObject))) As Task(Of (Matches As List(Of SeerrFilmRequest), Films As List(Of MediaSearchResult), Limited As Boolean))
             Dim films As New Dictionary(Of Integer, MediaSearchResult)()
             Dim limited As Boolean = False
 
@@ -40,7 +40,7 @@ Namespace Classes.SeerrApi
 
             Dim matches As New List(Of SeerrFilmRequest)()
             If films.Count = 0 Then
-                Return (matches, limited)
+                Return (matches, films.Values.ToList(), limited)
             End If
 
             Dim seen As New HashSet(Of Integer)()
@@ -72,7 +72,7 @@ Namespace Classes.SeerrApi
                 End If
             Loop
 
-            Return (matches, limited)
+            Return (matches, films.Values.ToList(), limited)
         End Function
 
         ''' <summary>

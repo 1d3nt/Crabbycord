@@ -1,4 +1,4 @@
-Imports System.Globalization
+﻿Imports System.Globalization
 Imports Crabbycord.Classes.BotOutput.BirthdaysHandler
 Imports Crabbycord.Classes.Analytics
 Imports Crabbycord.Classes.BotCommands.UtilityCommands.DiscordChannelTopics
@@ -552,7 +552,7 @@ Namespace Classes.BotCommands.Commands
                         Dim birthDate As Date
                         If Not Date.TryParseExact(birthday, "dd/MM/yyyy", CultureInfo.InvariantCulture, DateTimeStyles.None, birthDate) OrElse birthDate > Date.Today Then
                             response = "Enter your date of birth as dd/MM/yyyy."
-                        ElseIf Await BirthdayRecords.AddBirthdayAsync(member.Id, member.DisplayName, birthDate).ConfigureAwait(False) Then
+                        ElseIf Await BirthdayDatabaseHandler.AddBirthdayAsync(member.Id, member.DisplayName, birthDate).ConfigureAwait(False) Then
                             response = "Your birthday has been saved."
                         Else
                             response = "You already have a birthday saved. Use .birthday del before adding another."
@@ -560,7 +560,7 @@ Namespace Classes.BotCommands.Commands
                     Case "del"
                         If birthday.Length <> 0 Then
                             response = "Use .birthday del."
-                        ElseIf Await BirthdayRecords.DeleteBirthdayAsync(member.Id).ConfigureAwait(False) Then
+                        ElseIf Await BirthdayDatabaseHandler.DeleteBirthdayAsync(member.Id).ConfigureAwait(False) Then
                             response = "Your birthday has been removed."
                         Else
                             response = "You don't have a birthday saved."

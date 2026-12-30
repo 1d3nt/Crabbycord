@@ -112,7 +112,14 @@ Namespace Classes.BotOutput
                     Case Instance.GetRegex(SummonPattern, RegexOptions.IgnoreCase).IsMatch(content) : Await SummonMessageHandler.Summoned(New BotInteractionContext With {.Member = member, .Channel = channel, .Message = SummonBuilder(content)}).ConfigureAwait(False) : Exit Sub
                     Case Instance.GetRegex(EmojiUserPattern, RegexOptions.IgnoreCase).IsMatch(content) : Await EmojiUser.CreateEmojiUserMessage(channel, member, content).ConfigureAwait(False): Exit Sub
                     Case Instance.GetRegex(StartsWithPattern, RegexOptions.IgnoreCase).IsMatch(content) : DisplayMemeIfExists.Display(discordMessage, channel, member, Instance.GetRegex(StartsWithPattern, RegexOptions.IgnoreCase).Match(content).Value) : Exit Sub
-                            Case Instance.GetRegex(CommandPattern, RegexOptions.IgnoreCase).IsMatch(content) : CommandFactory.DispatchCommand(New BotInteractionContext With {.Member = member, .Channel = channel, .Message = ExtractCommand(content)}) : Exit Sub             
+                            Case Instance.GetRegex(CommandPattern, RegexOptions.IgnoreCase).IsMatch(content)
+                                CommandFactory.DispatchCommand(New BotInteractionContext With {
+                                    .Member = member,
+                                    .Channel = channel,
+                                    .Message = ExtractCommand(content),
+                                    .ReplyText = discordMessage.ReferencedMessage?.Content
+                                })
+                                Exit Sub
                 End Select
 
                 If CBool(BotRandom.Instance.Next(0, ResponseExecutionProbability)) Then

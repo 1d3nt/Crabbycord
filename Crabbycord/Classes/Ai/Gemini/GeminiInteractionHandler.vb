@@ -1,4 +1,4 @@
-﻿Imports System.Collections.Concurrent
+﻿Imports Crabbycord.Classes.Ai.PenaltyManagement
 Imports Crabbycord.Classes.Ai.Gemini.Classes
 Imports Google.GenAI
 Imports Google.GenAI.Types
@@ -22,12 +22,6 @@ Namespace Classes.Ai.Gemini
         ''' Maximum number of characters allowed per segment when splitting messages.
         ''' </summary>
         Private Const MaxCharactersPerSegment As Integer = 1900
-
-        ''' <summary>
-        ''' Tracks user spam strikes and timestamps.
-        ''' Key: UserId (String), Value: Tuple of (Count As Integer, FirstStrikeTime As DateTime).
-        ''' </summary>
-        Private Shared ReadOnly UserSpamStrikes As New ConcurrentDictionary(Of String, (Count As Integer, FirstStrikeTime As DateTime))()
 
 #End Region ' Constants
 
@@ -172,78 +166,6 @@ Namespace Classes.Ai.Gemini
             Return routeToDm
         End Function
 
-        ''' <summary>
-        ''' Handles spam violations by tracking strike counts per user and applying the BotBlackList role on the third strike.
-        ''' Bot creators and guild owners are exempt from strike tracking.
-        ''' </summary>
-        ''' <param name="discordMember">The Discord member who triggered the spam violation.</param>
-        ''' <returns>A list of response strings containing warnings or blacklist notifications.</returns>
-        Private Async Function HandleSpamViolationAsync(discordMember As DiscordMember) As Task(Of List(Of String))
-            If discordMember.IsBotCreatorOrGuildOwner() Then
-                Return New List(Of String) From {"⚠️ I'm currently processing a request or cooldown is active. Please wait a moment!"}
-            End If
-
-            Dim userId = discordMember.Id.ToString()
-            Dim now = DateTime.UtcNow
-            Dim strikeWindow = TimeSpan.FromMinutes(10)
-
-            Dim currentStrikeInfo = UserSpamStrikes.AddOrUpdate(
-                userId,
-                Function(key) (Count:=1, FirstStrikeTime:=now),
-                Function(key, existing)
-                    If (now - existing.FirstStrikeTime) > strikeWindow Then
-                        Return (Count:=1, FirstStrikeTime:=now)
-                    Else
-                        Return (Count:=existing.Count + 1, existing.FirstStrikeTime)
-                    End If
-                End Function
-            )
-
-            Dim strikeCount = currentStrikeInfo.Count
-
-            If strikeCount >= 3 Then
-                Try
-                    Dim blackListRole = discordMember.Guild.Roles.Values.
-                        FirstOrDefault(Function(r) r.Name.Equals("BotBlackList", StringComparison.OrdinalIgnoreCase))
-
-                    If blackListRole IsNot Nothing Then
-                        Await discordMember.GrantRoleAsync(blackListRole, "Spam threshold reached (3 strikes)").ConfigureAwait(False)
-
-                        Dim memberRef = discordMember
-                        Dim roleRef = blackListRole
-                        Dim targetUserId = userId
-
-                        ThreadPool.QueueUserWorkItem(
-                            Async Sub(state)
-                                Await Task.Delay(TimeSpan.FromHours(2)).ConfigureAwait(False)
-                                Try
-                                    Await memberRef.RevokeRoleAsync(roleRef, "2-hour spam blacklist expired").ConfigureAwait(False)
-
-                                    Dim dummy As (Count As Integer, FirstStrikeTime As DateTime)
-                                    UserSpamStrikes.TryRemove(targetUserId, dummy)
-                                Catch ex As Exception
-                                    Logger.WriteLogToConsole($"[SPAM BLACKLIST] Failed to automatically remove BotBlackList role for {targetUserId}: {ex.Message}")
-                                End Try
-                            End Sub)
-                    End If
-
-                    Logger.WriteLogToConsole($"[SPAM BLACKLIST] User {discordMember.Username} ({userId}) reached Strike 3 and was assigned BotBlackList role for 2 hours.")
-
-                    Return New List(Of String) From {
-                        $"⛔ **Access Denied:** {discordMember.Mention}, you have reached 3 spam strikes. " &
-                        $"You have been placed on the **BotBlackList** for 2 hours."
-                    }
-                Catch ex As Exception
-                    ErrorUtils.HandleExceptionMessage("GeminiInteractionHandler", NameOf(HandleSpamViolationAsync), _botInteractionContext.Channel, "Error assigning blacklist role", ex)
-                    Return New List(Of String) From {"❌ You have reached 3 spam strikes and have been placed on the BotBlackList for 2 hours."}
-                End Try
-            End If
-
-            Return New List(Of String) From {
-                "⚠️ I'm currently processing a request or cooldown is active. Please wait a moment!"
-            }
-        End Function
-
 #End Region ' Private Helper Methods
 
 #Region " Core Request Methods "
@@ -297,20 +219,17 @@ Namespace Classes.Ai.Gemini
             Dim channel = _botInteractionContext.Channel
             Dim member = _botInteractionContext.Member
 
-            If Not GeminiLockManager.TryAcquireLock() Then
-                Await HandleSpamViolationAsync(member).ConfigureAwait(False)
-                Return
-            End If
+            Dim warning = Await PenaltyHandler.TryBeginAsync(member,
+                AddressOf GeminiLockManager.TryAcquireLock,
+                Function() SpamControlUtils.GetCooldownMessage(_spamProtection) IsNot Nothing).ConfigureAwait(False)
 
-            Dim cooldownMessage As String = SpamControlUtils.GetCooldownMessage(_spamProtection)
-            If cooldownMessage IsNot Nothing Then
-                GeminiLockManager.ReleaseLock()
-                Await HandleSpamViolationAsync(member).ConfigureAwait(False)
+            If warning IsNot Nothing Then
+                Await channel.SendMessageAsync(warning).ConfigureAwait(False)
                 Return
             End If
 
             Try
-                Dim rawText As String = Await GetGeminiResponseAsync(_botInteractionContext.Message).ConfigureAwait(False)
+                Dim rawText As String = Await GetGeminiResponseAsync(_botInteractionContext.GetAiPrompt()).ConfigureAwait(False)
                 Dim responseSegments = SplitMessageIntoSegments(rawText)
 
                 If responseSegments Is Nothing OrElse responseSegments.Count = 0 Then

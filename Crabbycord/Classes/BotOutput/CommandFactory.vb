@@ -21,10 +21,7 @@ Namespace Classes.BotOutput
                 {CreateCommandRegex("chatgpt"), Sub(context) RunTask(HandleChatGpt(context), "ChatGPT")},
                 {CreateCommandRegex("cw"), Sub(context) RunTask(HandleChatGptWebSearch(context), "ChatGPT Web")},
                 {CreateCommandRegex("gemini"), Sub(context) RunTask(HandleGeminiSearch(context), "Gemini")},
-                {CreateCommandRegex("gw"), Sub(context) RunTask(HandleGeminiWebSearch(context), "Gemini Web")},
-                {CreateCommandRegex("delete", allowEmpty:=True), Sub(context) RunTask(HandleSeerrDelete(context), "Seerr delete")},
-                {CreateCommandRegex("-dr", allowEmpty:=True), Sub(context) RunTask(HandleSeerrDeleteAndRequest(context), "Seerr re-request")},
-                {CreateCommandRegex("request"), Sub(context) RunTask(HandleSeerrSearch(context), "Seerr")}
+                {CreateCommandRegex("gw"), Sub(context) RunTask(HandleGeminiWebSearch(context), "Gemini Web")}
             }
 
         ''' <summary>
@@ -155,7 +152,8 @@ Namespace Classes.BotOutput
                 Dim cleanContext As New BotInteractionContext With {
                             .Channel = botInteractionContext.Channel,
                             .Member = botInteractionContext.Member,
-                            .Message = cleanPrompt
+                            .Message = cleanPrompt,
+                            .ReplyText = botInteractionContext.ReplyText
                         }
 
                 Dim chatGptHandler As New ChatGptInteractionHandler(cleanContext)
@@ -182,7 +180,8 @@ Namespace Classes.BotOutput
                 Dim cleanContext As New BotInteractionContext With {
                             .Channel = botInteractionContext.Channel,
                             .Member = botInteractionContext.Member,
-                            .Message = cleanPrompt
+                            .Message = cleanPrompt,
+                            .ReplyText = botInteractionContext.ReplyText
                         }
 
                 Dim webHandler As New ChatGptWebSearchHandler(cleanContext)
@@ -228,7 +227,8 @@ Namespace Classes.BotOutput
                 Dim cleanContext As New BotInteractionContext With {
                             .Channel = botInteractionContext.Channel,
                             .Member = botInteractionContext.Member,
-                            .Message = cleanPrompt
+                            .Message = cleanPrompt,
+                            .ReplyText = botInteractionContext.ReplyText
                         }
 
                 Dim geminiHandler As New GeminiInteractionHandler(cleanContext)
@@ -255,7 +255,8 @@ Namespace Classes.BotOutput
                 Dim cleanContext As New BotInteractionContext With {
                     .Channel = botInteractionContext.Channel,
                     .Member = botInteractionContext.Member,
-                    .Message = cleanPrompt
+                    .Message = cleanPrompt,
+                    .ReplyText = botInteractionContext.ReplyText
                 }
 
                 Dim geminiWebHandler As New GeminiWebSearchHandler(cleanContext)
@@ -266,60 +267,28 @@ Namespace Classes.BotOutput
             End Try
         End Function
 
-        ''' <summary>
-        ''' Searches Seerr for a film or TV series using the provided interaction data.
-        ''' </summary>
-        ''' <param name="botInteractionContext">
-        ''' The Discord interaction data containing information about the member,
-        ''' channel and requested title.
-        ''' </param>
-        Private Shared Async Function HandleSeerrSearch(botInteractionContext As BotInteractionContext) As Task
-            Try
-                Dim rawMessage As String = botInteractionContext.Message
-                Dim cleanPrompt As String = Replace(rawMessage, "^.*?\brequest\b\s*", "", RegexOptions.IgnoreCase)
-
-                If String.IsNullOrWhiteSpace(cleanPrompt) Then
-                    cleanPrompt = rawMessage
-                End If
-
-                Dim seerrClient As New SeerrApi.SeerrClient(AppConfig.BotConfiguration.SeerrBaseUrl, 
-                                                            AppConfig.BotConfiguration.SeerrApiKey, 
-                                                            botInteractionContext)
-
-                If String.Equals(cleanPrompt.Trim(), "destinations", StringComparison.OrdinalIgnoreCase) Then
-                    Await seerrClient.DisplayDestinationsAsync().ConfigureAwait(False)
-                Else
-                    Await seerrClient.SearchAsync(cleanPrompt).ConfigureAwait(False)
-                End If
-            Catch ex As Exception
-                ErrorUtils.HandleExceptionMessage("SeerrClient", NameOf(HandleSeerrSearch), Nothing, $"User: {botInteractionContext.Member?.Username}", ex)
-                Logger.WriteLogToConsole($"{StandardTimeFormat} Error in HandleSeerrSearch: {ex.Message}")
-            End Try
-        End Function
+#Region "Seerr commands"
 
         ''' <summary>
-        ''' Asks the administrator to confirm deletion of an existing film request.
+        ''' Registers the original request command and the Seerr shortcut family.
         ''' </summary>
-        ''' <param name="botInteractionContext">The member, channel and command text.</param>
-        ''' <returns>A task representing the deletion interaction.</returns>
-        Private Shared Async Function HandleSeerrDelete(botInteractionContext As BotInteractionContext) As Task
-            Dim rawMessage As String = botInteractionContext.Message
-            Dim title As String = Replace(rawMessage, "^\s*delete(?:\s+|$)", "", RegexOptions.IgnoreCase).Trim()
-
-            Await SeerrApi.SeerrRequestPreview.ShowAsync(botInteractionContext, title, repeat:=False).ConfigureAwait(False)
-        End Function
+        ''' <remarks>
+        ''' The handler checks the complete shortcut before dispatching an action.
+        ''' </remarks>
+        Shared Sub New()
+            Commands.Add(CreateCommandRegex("request"), AddressOf HandleSeerrCommand)
+            Commands.Add(Instance.GetRegex("^\s*-s", RegexOptions.IgnoreCase), AddressOf HandleSeerrCommand)
+        End Sub
 
         ''' <summary>
-        ''' Asks the administrator to confirm deleting and re-requesting a film.
+        ''' Schedules a Seerr command using the standard task error handler.
         ''' </summary>
-        ''' <param name="botInteractionContext">The member, channel and command text.</param>
-        ''' <returns>A task representing the delete and re-request interaction.</returns>
-        Private Shared Async Function HandleSeerrDeleteAndRequest(botInteractionContext As BotInteractionContext) As Task
-            Dim rawMessage As String = botInteractionContext.Message
-            Dim title As String = Replace(rawMessage, "^\s*-dr(?:\s+|$)", "", RegexOptions.IgnoreCase).Trim()
+        ''' <param name="context">The invoking member, channel and command text.</param>
+        Private Shared Sub HandleSeerrCommand(context As BotInteractionContext)
+            RunTask(SeerrApi.SeerrCommandHandler.HandleAsync(context), "Seerr")
+        End Sub
 
-            Await SeerrApi.SeerrRequestPreview.ShowAsync(botInteractionContext, title, repeat:=True).ConfigureAwait(False)
-        End Function
+#End Region
 
         ''' <summary>
         ''' Generates a regex to match commands at the start of a message.

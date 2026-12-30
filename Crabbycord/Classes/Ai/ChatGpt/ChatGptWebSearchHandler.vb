@@ -1,4 +1,5 @@
-﻿Imports System.Collections.Concurrent
+﻿Imports Crabbycord.Classes.Ai.PenaltyManagement
+Imports System.Collections.Concurrent
 Imports System.Timers
 Imports Betalgo.Ranul.OpenAI
 Imports Betalgo.Ranul.OpenAI.Managers
@@ -103,12 +104,6 @@ Namespace Classes.Ai.ChatGpt
         ''' </summary>
         Private Shared _timerInitialized As Boolean = False
 
-        ''' <summary>
-        ''' Tracks user spam strikes and timestamps across web search requests.
-        ''' Key: UserId (String), Value: Tuple of (Count As Integer, FirstStrikeTime As DateTime).
-        ''' </summary>
-        Private Shared ReadOnly UserSpamStrikes As New ConcurrentDictionary(Of String, (Count As Integer, FirstStrikeTime As DateTime))()
-
 #End Region ' Fields
 
 #Region " Constructors "
@@ -185,7 +180,7 @@ Namespace Classes.Ai.ChatGpt
         Friend Async Function DisplayInteractionResponse() As Task
             Dim channel = _botInteractionContext.Channel
             Dim question = _botInteractionContext.Message
-            Dim responseSegments As List(Of String) = Await RequestChatGptResponse(question).ConfigureAwait(False)
+            Dim responseSegments As List(Of String) = Await RequestChatGptResponse(_botInteractionContext.GetAiPrompt()).ConfigureAwait(False)
 
             If responseSegments Is Nothing Then
                 Await channel.SendMessageAsync("ChatGPT is currently disabled. Please try again later.").ConfigureAwait(False)
@@ -220,7 +215,7 @@ Namespace Classes.Ai.ChatGpt
         ''' <remarks>
         ''' This method performs the following steps:
         ''' <list type="number">
-        ''' <item>Evaluates pre-request checks using <see cref="EvaluatePreRequestChecksAsync"/>.</item>
+        ''' <item>Evaluates pre-request checks using <see cref="PenaltyHandler.TryBeginAsync"/>.</item>
         ''' <item>Initializes spam protection and retrieves debugging and user information.</item>
         ''' <item>Handles moderation checks using <see cref="HandleModeration"/>.</item>
         ''' <item>Manages conversation history and builds the request payload.</item>
@@ -230,9 +225,16 @@ Namespace Classes.Ai.ChatGpt
         ''' <see cref="ErrorUtils.HandleExceptionMessage"/>.
         ''' </remarks>
         Private Async Function RequestChatGptResponse(message As String) As Task(Of List(Of String))
-            Dim validationResult As List(Of String) = Await EvaluatePreRequestChecksAsync().ConfigureAwait(False)
-            If validationResult IsNot Nothing Then
-                Return validationResult
+            If Not IsChatGptEnabled Then
+                Return Nothing
+            End If
+
+            Dim warning = Await PenaltyHandler.TryBeginAsync(_botInteractionContext.Member,
+                AddressOf ChatGptLockManager.TryAcquireLock,
+                Function() SpamControlUtils.GetCooldownMessage(_spamProtection) IsNot Nothing).ConfigureAwait(False)
+
+            If warning IsNot Nothing Then
+                Return New List(Of String) From {warning}
             End If
 
             Try
@@ -267,118 +269,6 @@ Namespace Classes.Ai.ChatGpt
             Finally
                 ChatGptLockManager.ReleaseLock()
             End Try
-        End Function
-
-        ''' <summary>
-        ''' Evaluates feature flags, locks, and spam controls prior to executing an API request.
-        ''' </summary>
-        ''' <returns>
-        ''' A <see cref="List(Of String)"/> containing an error or cooldown message if a check fails; 
-        ''' otherwise, <c>Nothing</c> if all checks pass.
-        ''' </returns>
-        ''' <remarks>
-        ''' This method performs the following checks:
-        ''' <list type="bullet">
-        ''' <item>Verifies if the ChatGPT feature is enabled using the <c>IsChatGptEnabled</c> flag.</item>
-        ''' <item>Attempts to acquire a lock using <see cref="ChatGptLockManager.TryAcquireLock"/>.</item>
-        ''' <item>Checks for spam control cooldowns using <see cref="SpamControlUtils.GetCooldownMessage"/>.</item>
-        ''' </list>
-        ''' If any check fails, an appropriate error or cooldown message is returned. If all checks pass, 
-        ''' the method returns <c>Nothing</c>.
-        ''' </remarks>
-        Private Async Function EvaluatePreRequestChecksAsync() As Task(Of List(Of String))
-            If Not IsChatGptEnabled Then
-                Return Nothing
-            End If
-
-            ' 1. User clicked while lock is active (bot processing another request) -> STRIKE
-            If Not ChatGptLockManager.TryAcquireLock() Then
-                Return Await HandleSpamViolationAsync(_botInteractionContext.Member).ConfigureAwait(False)
-            End If
-
-            ' 2. User clicked while cooldown is active -> STRIKE
-            Dim cooldownMessage As String = SpamControlUtils.GetCooldownMessage(_spamProtection)
-            If cooldownMessage IsNot Nothing Then
-                ChatGptLockManager.ReleaseLock()
-                Return Await HandleSpamViolationAsync(_botInteractionContext.Member).ConfigureAwait(False)
-            End If
-
-            Return Nothing
-        End Function
-
-        ''' <summary>
-        ''' Handles spam violations by tracking strike counts per user and applying the BotBlackList role on the third strike.
-        ''' Bot creators and guild owners are exempt from strike tracking.
-        ''' </summary>
-        ''' <param name="discordMember">The Discord member who triggered the spam violation.</param>
-        ''' <returns>A list of response strings containing warnings or blacklist notifications.</returns>
-            Private Async Function HandleSpamViolationAsync(discordMember As DiscordMember) As Task(Of List(Of String))
-            If discordMember.IsBotCreatorOrGuildOwner() Then
-                Return New List(Of String) From {"⚠️ I'm currently processing a request or cooldown is active. Please wait a moment!"}
-            End If
-
-            Dim userId = discordMember.Id.ToString()
-            Dim now = DateTime.UtcNow
-            Dim strikeWindow = TimeSpan.FromMinutes(10)
-
-            Dim currentStrikeInfo = UserSpamStrikes.AddOrUpdate(
-                userId,
-                Function(key) (Count:=1, FirstStrikeTime:=now),
-                Function(key, existing)
-                    If (now - existing.FirstStrikeTime) > strikeWindow Then
-                        Return (Count:=1, FirstStrikeTime:=now)
-                    Else
-                        Return (Count:=existing.Count + 1, existing.FirstStrikeTime)
-                    End If
-                End Function
-            )
-
-            Dim strikeCount = currentStrikeInfo.Count
-
-            ' Strike 3 -> Apply 2-hour blacklist role
-            If strikeCount >= 3 Then
-                Try
-                    Dim blackListRole = discordMember.Guild.Roles.Values.
-                        FirstOrDefault(Function(r) r.Name.Equals("BotBlackList", StringComparison.OrdinalIgnoreCase))
-
-                    If blackListRole IsNot Nothing Then
-                        ' Apply role immediately
-                        Await discordMember.GrantRoleAsync(blackListRole, "Spam threshold reached (3 strikes)").ConfigureAwait(False)
-
-                        ' Schedule removal after 2 hours
-                        Dim memberRef = discordMember
-                        Dim roleRef = blackListRole
-                        Dim targetUserId = userId
-
-                        ThreadPool.QueueUserWorkItem(
-                            Async Sub(state)
-                                Await Task.Delay(TimeSpan.FromHours(2)).ConfigureAwait(False)
-                                Try
-                                    Await memberRef.RevokeRoleAsync(roleRef, "2-hour spam blacklist expired").ConfigureAwait(False)
-                                    Dim dummy As (Count As Integer, FirstStrikeTime As DateTime)
-                                    UserSpamStrikes.TryRemove(targetUserId, dummy)
-                                Catch ex As Exception
-                                    QueueLogError($"[SPAM BLACKLIST] Failed to remove BotBlackList role for {targetUserId}: {ex.Message}")
-                                End Try
-                            End Sub)
-                    End If
-
-                    QueueLogError($"[SPAM BLACKLIST] User {discordMember.Username} ({userId}) reached Strike 3 and was assigned BotBlackList role for 2 hours.")
-
-                    Return New List(Of String) From {
-                        $"⛔ **Access Denied:** {discordMember.Mention}, you have reached 3 spam strikes. " &
-                        $"You have been placed on the **BotBlackList** for 2 hours."
-                    }
-                Catch ex As Exception
-                    ErrorUtils.HandleExceptionMessage("ChatGptWebSearchHandler", NameOf(HandleSpamViolationAsync), _botInteractionContext.Channel, "Error assigning blacklist role", ex)
-                    Return New List(Of String) From {"❌ You have reached 3 spam strikes and have been placed on the BotBlackList for 2 hours."}
-                End Try
-            End If
-
-            ' Strikes 1 & 2 -> Display warning with strike count
-            Return New List(Of String) From {
-                $"⚠️ **Warning ({strikeCount}/3 strikes):** I'm currently processing a request or cooldown is active. Please wait!"
-            }
         End Function
 
         ''' <summary>

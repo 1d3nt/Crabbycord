@@ -67,6 +67,32 @@ Namespace Classes.BotCommands.UtilityCommands.DiscordChannelTopics
         End Sub
 
         ''' <summary>
+        ''' Applies a fully formatted topic to a Discord text channel.
+        ''' </summary>
+        ''' <param name="channel">The text channel to update.</param>
+        ''' <param name="topic">The complete topic, or an empty string to clear it.</param>
+        ''' <returns>A task that completes when Discord accepts the edit.</returns>
+        ''' <remarks>
+        ''' Command handlers supply the date and member mention. Scheduled updates
+        ''' supply the ordinary topic with any seasonal and birthday lines included.
+        ''' </remarks>
+        ''' <exception cref="ArgumentNullException">The channel or topic is Nothing.</exception>
+        ''' <exception cref="ArgumentException">The channel is not a text channel.</exception>
+        ''' <exception cref="BadRequestException">Discord rejected the topic.</exception>
+        ''' <exception cref="UnauthorizedException">Crabby lacks permission to edit the channel.</exception>
+        Friend Shared Async Function SetChannelTopicAsync(channel As DiscordChannel, topic As String) As Task
+            ArgumentNullException.ThrowIfNull(channel)
+            ArgumentNullException.ThrowIfNull(topic)
+
+            If channel.Type <> ChannelType.Text Then
+                Throw New ArgumentException("A text channel is required.", NameOf(channel))
+            End If
+
+            Dim edit As Action(Of ChannelEditModel) = Sub(model) model.Topic = topic
+            Await channel.ModifyAsync(edit).ConfigureAwait(False)
+        End Function
+
+        ''' <summary>
         ''' Changes the topic of a channel internally and returns a boolean indicating if the operation was successful.
         ''' </summary>
         ''' <param name="channel">The channel whose topic is to be changed.</param>
@@ -78,10 +104,8 @@ Namespace Classes.BotCommands.UtilityCommands.DiscordChannelTopics
             If Validator.CheckMemberAndChannel(member, channel) Then
                 If channel IsNot Nothing AndAlso channel.Type = ChannelType.Text Then
                     Try
-                        Dim modify As Action(Of ChannelEditModel) = Sub(c)
-                            c.Topic = $"[{TopicFormatter.GetFormattedDate()} {member.Mention}] {topic}"
-                        End Sub
-                        Await channel.ModifyAsync(modify).ConfigureAwait(False)
+                        Dim formattedTopic = $"[{TopicFormatter.GetFormattedDate()} {member.Mention}] {topic}"
+                        Await SetChannelTopicAsync(channel, formattedTopic).ConfigureAwait(False)
                         Return True
                     Catch ex As Exception
                         ErrorUtils.HandleExceptionMessage("TopicChanger", "ChangeChannelTopicInternal", channel, $"An error occurred while processing the ChangeChannelTopic: {topic}", ex)

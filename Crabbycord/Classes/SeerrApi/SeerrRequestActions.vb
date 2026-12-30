@@ -38,7 +38,7 @@ Namespace Classes.SeerrApi
                 If repeat Then
                     destination = Await CheckReplacementAsync(client, item, library, context.Member.Id).ConfigureAwait(False)
                     If destination Is Nothing Then
-                        Return $"Request #{requestId} was not deleted. Check availability, quota and the original non-4K Adults or Kids destination."
+                        Return $"Request #{requestId} was not deleted. Could not verify the film, server restrictions, quota or original non-4K library."
                     End If
                 End If
 
@@ -81,7 +81,7 @@ Namespace Classes.SeerrApi
 
             Dim details = Await client.GetDetailsAsync(item.Film).ConfigureAwait(False)
             Dim status = If(details.SelectToken("mediaInfo.status")?.ToObject(Of Integer)(), 0)
-            If details.Value(Of Integer)("id") <> item.Film.Id OrElse status < 1 OrElse status >= 4 Then
+            If details.Value(Of Integer)("id") <> item.Film.Id OrElse status < 1 OrElse status > 5 Then
                 Return Nothing
             End If
 
@@ -116,7 +116,10 @@ Namespace Classes.SeerrApi
             Dim replacement As RequestTrackingState
             Try
                 Dim isKids = String.Equals(destination.Name, "Radarr Kids", StringComparison.OrdinalIgnoreCase)
-                replacement = Await client.SubmitAsync(item.Film, Nothing, context.Member.Id, isKids, destination).ConfigureAwait(False)
+                replacement = Await client.SubmitAsync(item.Film, Nothing, context.Member.Id, isKids, destination, confirmedReplacement:=True).ConfigureAwait(False)
+            Catch ex As InvalidOperationException When TypeOf ex.InnerException Is HttpRequestException AndAlso DirectCast(ex.InnerException, HttpRequestException).StatusCode.HasValue
+                Dim responseCode = CInt(DirectCast(ex.InnerException, HttpRequestException).StatusCode.Value)
+                Return result & $" **Replacement not confirmed (HTTP {responseCode}).** Check Seerr before retrying."
             Catch ex As Exception
                 Logger.WriteLogToConsole($"Replacement for Seerr request #{requestId} was not confirmed ({ex.GetType().Name}).")
                 Return result & " **Replacement not confirmed.** Check Seerr before submitting again."

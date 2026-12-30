@@ -88,6 +88,14 @@ Namespace Classes.ApplicationFileSystem
         Private Const YouTubeDatabaseFileName As String = "youtube_links.db"
 
         ''' <summary>
+        ''' Specifies the filename of the SQLite database used to store AI penalties.
+        ''' </summary>
+        ''' <remarks>
+        ''' The database stores member strikes and temporary blacklist information.
+        ''' </remarks>
+        Private Const PenaltyDatabaseFileName As String = "ai_penalties.db"
+
+        ''' <summary>
         ''' The name of the SQLite database table for storing the reposted count of YouTube URLs.
         ''' </summary>
         Private Const DatabaseYouTubeUrlRepostedCountTableName As String = "youtube_url_reposted_count.db"
@@ -385,6 +393,12 @@ Namespace Classes.ApplicationFileSystem
         ''' </summary>
         ''' <value>The full path of the SQLite database file.</value>
         Friend Shared ReadOnly Property GetDatabaseYouTubeLinksPath As String = Path.Combine(GetDiscordDataPath, YouTubeDatabaseFileName)
+
+        ''' <summary>
+        ''' Gets the full path of the SQLite database file for storing AI penalties.
+        ''' </summary>
+        ''' <value>The full path of the SQLite database file.</value>
+        Friend Shared ReadOnly Property GetDatabasePenaltyPath As String = Path.Combine(GetDiscordDataPath, PenaltyDatabaseFileName)
 
         ''' <summary>
         ''' Gets the full path of the SQLite database file for storing the reposted count of YouTube URLs.

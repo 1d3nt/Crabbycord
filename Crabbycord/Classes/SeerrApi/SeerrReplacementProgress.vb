@@ -136,7 +136,7 @@ Namespace Classes.SeerrApi
         ''' </summary>
         ''' <param name="state">The tracked film and its download queue.</param>
         ''' <returns>The queue status, percentage and remaining time when supplied.</returns>
-        Private Shared Function GetProgress(state As RequestTrackingState) As String
+        Friend Shared Function GetProgress(state As RequestTrackingState) As String
             Dim download = state.Downloads.FirstOrDefault()
             Dim parts As New List(Of String)()
 
@@ -151,6 +151,8 @@ Namespace Classes.SeerrApi
 
                 If Not String.IsNullOrWhiteSpace(download.TimeLeft) Then
                     parts.Add($"{download.TimeLeft} remaining")
+                ElseIf download.EstimatedCompletionTime.HasValue AndAlso download.EstimatedCompletionTime.Value > DateTimeOffset.UtcNow Then
+                    parts.Add($"Estimated finish <t:{download.EstimatedCompletionTime.Value.ToUnixTimeSeconds()}:R>")
                 End If
             End If
 

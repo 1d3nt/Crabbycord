@@ -34,7 +34,7 @@ Namespace Classes.PlexApiHandler
         Friend Sub New(serverUrl As String, apiKey As String, keywordSearch As String)
             _serverUrl = serverUrl
             _apiKey = apiKey
-            _keywordSearch = keywordSearch
+            _keywordSearch = If(keywordSearch, String.Empty).Trim()
         End Sub
 
         ''' <summary>
@@ -61,7 +61,6 @@ Namespace Classes.PlexApiHandler
         ''' <returns>A task that represents the asynchronous operation. The task result contains an XElement if found; otherwise, Nothing.</returns>
         Private Async Function GetMediaElementFromPlex() As Task(Of XElement)
             Dim requestUrl = BuildPlexApiUrl()
-            Logger.WriteLogToConsole($"[PLEX-DEBUG] Full Request URL: {requestUrl}")
             
             Dim response = Await SendHttpRequest(requestUrl).ConfigureAwait(False)
             
@@ -101,7 +100,7 @@ Namespace Classes.PlexApiHandler
                     Return XDocument.Parse(content)
                 End Using
             Catch ex As Exception
-                Logger.WriteLogToConsole($"[PLEX-DEBUG] CRITICAL ERROR in SendHttpRequest: {ex.Message}")
+                Logger.WriteLogToConsole($"[PLEX-DEBUG] CRITICAL ERROR in SendHttpRequest: {ex.GetType().Name}")
                 Return Nothing
             End Try
         End Function
@@ -111,16 +110,61 @@ Namespace Classes.PlexApiHandler
         ''' </summary>
         ''' <param name="doc">The XML document returned by the Plex API.</param>
         ''' <returns>An XElement representing the matching media element, or Nothing if no match is found.</returns>
+        ''' <remarks>
+        ''' Prefer exact Plex titles across films and shows before comparing complete
+        ''' titles extracted from release names. A partial title cannot select a sequel.
+        ''' </remarks>
         Private Function FindMatchingMediaElement(doc As XDocument) As XElement
-            ' Use ToList to avoid multiple enumeration and get accurate counts for debugging
-            Dim videoElements = doc.Descendants("Video").Where(Function(x) String.Equals(x.Attribute("title")?.Value, _keywordSearch, StringComparison.OrdinalIgnoreCase)).ToList()
-            Dim directoryElements = doc.Descendants("Directory").Where(Function(x) x.Attribute("type")?.Value = "show" AndAlso String.Equals(x.Attribute("title")?.Value, _keywordSearch, StringComparison.OrdinalIgnoreCase)).ToList()
-            
-            Logger.WriteLogToConsole($"[PLEX-DEBUG] Found {videoElements.Count} Video matches.")
-            Logger.WriteLogToConsole($"[PLEX-DEBUG] Found {directoryElements.Count} Directory (Show) matches.")
-            
-            Dim allMatches = videoElements.Concat(directoryElements).ToList()
-            Return If(allMatches.Count > 0, allMatches.First(), Nothing)
+            Dim shows = doc.Descendants("Directory").Where(Function(item) item.Attribute("type")?.Value = "show")
+            Dim candidates = doc.Descendants("Video").Concat(shows).ToList()
+            Dim exact = candidates.FirstOrDefault(
+                Function(item) String.Equals(item.Attribute("title")?.Value, _keywordSearch, StringComparison.OrdinalIgnoreCase))
+
+            If exact IsNot Nothing Then
+                Return exact
+            End If
+
+            Dim searchTitle = NormalizePlexTitle(_keywordSearch)
+            If searchTitle.Length = 0 Then
+                Return Nothing
+            End If
+
+            Return candidates.FirstOrDefault(
+                Function(item) String.Equals(NormalizePlexTitle(GetPlexDisplayTitle(item)), searchTitle, StringComparison.OrdinalIgnoreCase))
+        End Function
+
+        ''' <summary>
+        ''' Collapses filename separators and whitespace for whole-title comparisons.
+        ''' </summary>
+        ''' <param name="title">The search text or Plex title.</param>
+        ''' <returns>The trimmed title with spaces between words.</returns>
+        Private Shared Function NormalizePlexTitle(title As String) As String
+            Return Regex.Replace(If(title, String.Empty), "[._\s]+", " ").Trim()
+        End Function
+
+        ''' <summary>
+        ''' Removes the release year and encoding details from filename-style Plex titles.
+        ''' </summary>
+        ''' <param name="item">A film or series returned by Plex.</param>
+        ''' <returns>The readable title for matching and display.</returns>
+        ''' <remarks>
+        ''' Require a recognised release tag after the year and respect the Plex year
+        ''' when present. Ordinary titles containing numbers retain their original text.
+        ''' </remarks>
+        Private Shared Function GetPlexDisplayTitle(item As XElement) As String
+            Dim title = If(item.Attribute("title")?.Value, String.Empty)
+            Const pattern As String = "^(.+)[._\s]+[\(\[]?((?:19|20)\d{2})[\)\]]?[._\s-]+(?:unrated|extended|remastered|proper|repack|director.?s.cut|(?:480|576|720|1080|2160)[pi]|4k|blu-?ray|b[dr]rip|web-?dl|webrip|hdtv|dvdrip|[xh]26[45])(?=[._\s-]|$)"
+            Dim release = Regex.Match(title, pattern, RegexOptions.IgnoreCase Or RegexOptions.CultureInvariant)
+            If Not release.Success Then
+                Return title
+            End If
+
+            Dim year = item.Attribute("year")?.Value
+            If Not String.IsNullOrWhiteSpace(year) AndAlso year <> release.Groups(2).Value Then
+                Return title
+            End If
+
+            Return NormalizePlexTitle(release.Groups(1).Value)
         End Function
 
         ''' <summary>
@@ -131,7 +175,7 @@ Namespace Classes.PlexApiHandler
         Private Function BuildDiscordEmbedFromPlexXml(mediaElement As XElement) As DiscordEmbedBuilder
             Dim embed = New DiscordEmbedBuilder()
             
-            Dim title = mediaElement.Attribute("title")?.Value
+            Dim title = GetPlexDisplayTitle(mediaElement)
             Dim year = mediaElement.Attribute("year")?.Value
             Dim summary = mediaElement.Attribute("summary")?.Value
             Dim rating = mediaElement.Attribute("rating")?.Value
