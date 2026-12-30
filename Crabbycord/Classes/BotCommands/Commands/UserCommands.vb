@@ -163,7 +163,7 @@ Namespace Classes.BotCommands.Commands
                 Dim plexApiHandler = New PlexService(plexServerUrl, plexApiKey, remainingText)
                 Dim mediaEmbed As DiscordEmbedBuilder = Await plexApiHandler.RetrieveMovieDataFromApi().ConfigureAwait(False)
                 If mediaEmbed Is Nothing Then
-                    Await commandContext.RespondAsync("The requested movie is not available in the Plex library.").ConfigureAwait(False)
+                    Await commandContext.RespondAsync("No matching title was found in Plex.").ConfigureAwait(False)
                 Else
                     Await commandContext.RespondAsync(embed:=mediaEmbed).ConfigureAwait(False)
                 End If
@@ -193,7 +193,7 @@ Namespace Classes.BotCommands.Commands
                 Dim embed = Await service.GetTopMoviesEmbedAsync(commandContext).ConfigureAwait(False)
 
                 If embed Is Nothing Then
-                    Await commandContext.RespondAsync("No movie stats found.").ConfigureAwait(False)
+                    Await commandContext.RespondAsync("Tautulli could not provide movie stats. Please try again later.").ConfigureAwait(False)
                     Return
                 End If
 
@@ -224,7 +224,7 @@ Namespace Classes.BotCommands.Commands
                 Dim embed = Await service.GetTopTvEmbedAsync(commandContext).ConfigureAwait(False)
 
                 If embed Is Nothing Then
-                    Await commandContext.RespondAsync("No TV show stats found.").ConfigureAwait(False)
+                    Await commandContext.RespondAsync("Tautulli could not provide TV stats. Please try again later.").ConfigureAwait(False)
                     Return
                 End If
 
@@ -256,6 +256,10 @@ Namespace Classes.BotCommands.Commands
                 Dim data = Await service.FetchRecentMoviesDataAsync().ConfigureAwait(False)
                 Dim rows = PlexMostRecentMovies.ParseRecentMoviesData(data)
                 Dim embed = PlexMostRecentMovies.BuildSingleListEmbed(rows, commandContext)
+                If embed Is Nothing Then
+                    Await commandContext.RespondAsync("Tautulli could not provide recent movies. Please try again later.").ConfigureAwait(False)
+                    Return
+                End If
 
                 Await commandContext.RespondAsync(embed:=embed).ConfigureAwait(False)
             End If
@@ -325,22 +329,29 @@ Namespace Classes.BotCommands.Commands
         End Function
 
         ''' <summary>
-        ''' Fetches and displays the live, current daily user activity standings.
+        ''' Posts the current daily activity standings as a PNG in the invoking channel.
         ''' </summary>
         ''' <param name="commandContext">Represents a context in which a command is executed.</param>
         ''' <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
         <UsedImplicitly>
         <Command("dailystats"), Description("Displays the current, live user activity standings for today.")>
         <Aliases("ds")>
-        <Cooldown(1, 3600.0, CooldownBucketType.User)>
         <SuppressMessage("StaticMembers", "CA1822:Mark members as static", Justification:="Avoiding marking members as static to prevent breaking commands.")>
         Public Async Function DisplayLiveDailyStats(commandContext As CommandContext) As Task
             Dim commandFailed = False
             Dim errorMessage As String = String.Empty
 
             Try
-                Dim embed = Await LiveStatsCommandProcessor.GenerateLiveDailyEmbedAsync().ConfigureAwait(False)
-                Await commandContext.RespondAsync(embed:=embed).ConfigureAwait(False)
+                If Not Await UserStatsCooldown.TryBeginAsync(commandContext, isWeekly:=False).ConfigureAwait(False) Then Return
+                Using typing As New UserStatsTyping(commandContext.Channel)
+                    Dim statsResult = Await UserStatsRetrievalService.GetAllUserStatsAsync().ConfigureAwait(False)
+                    If statsResult?.Rows Is Nothing OrElse statsResult.Rows.Count = 0 Then
+                        Await commandContext.RespondAsync("No activity has been logged for today yet! Start chatting to claim the top spot.").ConfigureAwait(False)
+                        Exit Function
+                    End If
+
+                    Await UserStatsImageSender.SendAsync(commandContext.Channel, statsResult.Rows, isWeekly:=False, isLive:=True).ConfigureAwait(False)
+                End Using
             Catch ex As Exception
                 commandFailed = True
                 errorMessage = ex.Message
@@ -353,39 +364,30 @@ Namespace Classes.BotCommands.Commands
         End Function
 
         ''' <summary>
-        ''' Fetches and displays the live, current weekly user activity standings.
+        ''' Posts the current weekly standings as a PNG without declaring a final winner.
         ''' </summary>
         ''' <param name="commandContext">Represents a context in which a command is executed.</param>
         ''' <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
         <UsedImplicitly>
         <Command("weeklystats"), Description("Displays the cumulative user activity leaderboard for the current week.")>
         <Aliases("ws")>
-        <Cooldown(1, 3600.0, CooldownBucketType.User)>
         <SuppressMessage("StaticMembers", "CA1822:Mark members as static", Justification:="Avoiding marking members as static to prevent breaking commands.")>
         Public Async Function DisplayWeeklyStatsAsync(commandContext As CommandContext) As Task
             Dim processFailed As Boolean = False
 
             Try
 
-                Dim statsResult = Await UserStatsRetrievalService.GetWeeklyUserStatsAsync().ConfigureAwait(False)
+                If Not Await UserStatsCooldown.TryBeginAsync(commandContext, isWeekly:=True).ConfigureAwait(False) Then Return
+                Using typing As New UserStatsTyping(commandContext.Channel)
+                    Dim statsResult = Await UserStatsRetrievalService.GetWeeklyUserStatsAsync().ConfigureAwait(False)
 
-                If statsResult?.Rows Is Nothing OrElse statsResult.Rows.Count = 0 Then
-                    Await commandContext.RespondAsync("❌ No user activity data recorded for this week yet!").ConfigureAwait(False)
-                    Exit Function
-                End If
+                    If statsResult?.Rows Is Nothing OrElse statsResult.Rows.Count = 0 Then
+                        Await commandContext.RespondAsync("❌ No user activity data recorded for this week yet!").ConfigureAwait(False)
+                        Exit Function
+                    End If
 
-                Dim embedBuilder = DiscordEmbedHelper.BuildEmbed(
-                    title:="📊 LIVE WEEKLY USER STANDINGS",
-                    footerText:="Real-time data update • Next auto-broadcast Saturday at 8:30 PM"
-                )
-
-                Dim leader = statsResult.Rows(0)
-                embedBuilder.Description = $"👑 **Current Leader:** {leader.Username} with **{leader.WordCount:N0}** words!"
-
-                UserStatsRetrievalService.AddWeeklyUserRankingsToEmbed(embedBuilder, statsResult.Rows)
-
-                Await commandContext.RespondAsync(embedBuilder).ConfigureAwait(False)
-
+                    Await UserStatsImageSender.SendAsync(commandContext.Channel, statsResult.Rows, isWeekly:=True, isLive:=True).ConfigureAwait(False)
+                End Using
             Catch ex As Exception
                 Logger.WriteErrorToConsole("Error executing weeklystats command", ex)
                 processFailed = True
@@ -723,5 +725,3 @@ Namespace Classes.BotCommands.Commands
         End Function
     End Class
 End Namespace
-
-

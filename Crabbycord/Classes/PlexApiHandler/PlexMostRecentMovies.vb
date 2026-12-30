@@ -43,7 +43,7 @@
         ''' A <see cref="JArray"/> containing the parsed list of recently added movies.
         ''' </returns>
         Friend Shared Function ParseRecentMoviesData(data As JObject) As JArray
-            Return CType(data("response")("data")("recently_added"), JArray)
+            Return TautulliApiHelper.ReadRows(data, Nothing)
         End Function
 
         ''' <summary>
@@ -55,6 +55,7 @@
         ''' A <see cref="DiscordEmbed"/> representing the list of recently added movies, or a message indicating no movies were found.
         ''' </returns>
         Friend Shared Function BuildSingleListEmbed(rows As JArray, commandContext As CommandContext) As DiscordEmbed
+            If rows Is Nothing Then Return Nothing
             Dim eb = DiscordEmbedHelper.BuildEmbed(
                     title:="🆕 Recently Added Movies",
                     footerText:="Globular Plex Stats",
@@ -66,7 +67,7 @@
             If rows IsNot Nothing AndAlso rows.HasValues Then
                 For i = 0 To rows.Count - 1
                     Dim title = rows(i)("title").ToString()
-                    Dim section = rows(i)("library_name").ToString()
+                    Dim section = If(rows(i)("library_name")?.ToString(), "Unknown")
                     
                     DiscordEmbedHelper.AddFieldToEmbed(eb, $"{i + 1}. {title}", $"Library: {section}")
                 Next

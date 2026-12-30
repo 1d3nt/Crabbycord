@@ -1,16 +1,18 @@
 ﻿Imports System.Threading
 Imports Crabbycord.Classes.Utilities
-Imports Crabbycord.Classes.BotOutput.UserStatsHandler.Classes
 
 Namespace Classes.BotOutput.UserStatsHandler
 
     ''' <summary>
-    ''' Represents a timer-based mechanism for sending the final weekly user activity results every Saturday night at 8 PM.
+    ''' Represents a timer-based mechanism for sending the final weekly user activity results every Saturday night at 8:30 PM.
     ''' </summary>
+    ''' <remarks>
+    ''' Delegates leaderboard rendering and delivery to <see cref="UserStatsImageSender"/>.
+    ''' </remarks>
     Friend MustInherit Class WeeklyUserStatsTimer
 
         ''' <summary>
-        ''' Represents the hour at which the weekly finale announcement is scheduled (8 PM).
+        ''' Represents the hour at which the weekly finale announcement is scheduled (8:30 PM).
         ''' </summary>
         Private Const AnnouncementHour As Integer = 20
 
@@ -37,7 +39,7 @@ Namespace Classes.BotOutput.UserStatsHandler
 #Enable Warning IDE0052
 
         ''' <summary>
-        ''' Starts the weekly background timer, calculating the exact time until the next Saturday at 8 PM.
+        ''' Starts the weekly background timer, calculating the exact time until the next Saturday at 8:30 PM.
         ''' </summary>
         Friend Shared Sub Start()
             If _weeklyStatsAnnouncement IsNot Nothing Then
@@ -55,34 +57,29 @@ Namespace Classes.BotOutput.UserStatsHandler
         ''' </summary>
         ''' <param name="obj">An object representing the timer event.</param>
         ''' <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
+        ''' <remarks>
+        ''' Empty reports are skipped. Retrieval, rendering and delivery failures are logged.
+        ''' </remarks>
         Private Shared Async Function ProcessTimerEvent(obj As Object) As Task
             Try
-                Dim statsResult = Await UserStatsRetrievalService.GetWeeklyUserStatsAsync().ConfigureAwait(false)
-                If statsResult?.Rows Is Nothing OrElse statsResult.Rows.Count = 0 Then
-                    Exit Function
-                End If
-
-                Dim embedBuilder = DiscordEmbedHelper.BuildEmbed(
-                    title:="🏆 OFFICIAL WEEKLY USER ACTIVITY FINALE",
-                    footerText:="Congratulations to this week's top contributors!"
-                    )
-
-                Dim winner = statsResult.Rows(0)
-                embedBuilder.Description = $"👑 **Weekly Champion:** {winner.Username} with an impressive **{winner.WordCount:N0}** words typed!"
-
-                AddWeeklyUserRankingsToEmbed(embedBuilder, statsResult.Rows)
-
                 Dim channel = GetDefaultTextChannel()
-                Await channel.SendMessageAsync(embedBuilder).ConfigureAwait(false)
+                Using typing As New UserStatsTyping(channel)
+                    Dim statsResult = Await UserStatsRetrievalService.GetWeeklyUserStatsAsync().ConfigureAwait(False)
+                    If statsResult?.Rows Is Nothing OrElse statsResult.Rows.Count = 0 Then
+                        Exit Function
+                    End If
 
+                    Await UserStatsImageSender.SendAsync(channel, statsResult.Rows, isWeekly:=True).ConfigureAwait(False)
+                End Using
             Catch ex As Exception
                 Logger.WriteErrorToConsole("Error executing WeeklyUserStatsTimer loop", ex)
             End Try
         End Function
 
         ''' <summary>
-        ''' Calculates the precise TimeSpan duration remaining until the upcoming Saturday at 8:00 PM.
+        ''' Calculates the precise TimeSpan duration remaining until the upcoming Saturday at 8:30 PM.
         ''' </summary>
+        ''' <returns>The delay until the next scheduled weekly report.</returns>
         Private Shared Function CalculateNextSaturdayExecutionTime() As TimeSpan
             Dim currentTime As Date = Date.Now
             Dim targetTime As New Date(currentTime.Year, currentTime.Month, currentTime.Day, AnnouncementHour, AnnouncementMinute, AnnouncementSecond)
@@ -98,35 +95,9 @@ Namespace Classes.BotOutput.UserStatsHandler
         End Function
 
         ''' <summary>
-        ''' Loops through the weekly database results to map and build structured ranking entries with full metrics.
-        ''' </summary>
-        Private Shared Sub AddWeeklyUserRankingsToEmbed(embedBuilder As DiscordEmbedBuilder, userStatsList As List(Of UserStatsData))
-            Dim rankCounter As Integer = 1
-
-            For Each stats As UserStatsData In userStatsList
-                Dim userName As String = If(Not String.IsNullOrEmpty(stats.Username), stats.Username, "Unknown User")
-
-                Dim words As String = stats.WordCount.ToString("N0")
-                Dim messages As String = stats.MessageCount.ToString("N0")
-                Dim chars As String = stats.CharacterCount.ToString("N0")
-
-                Dim rankPrefix As String = $"{rankCounter}. "
-                If rankCounter = 1 Then rankPrefix = "🥇 "
-                If rankCounter = 2 Then rankPrefix = "🥈 "
-                If rankCounter = 3 Then rankPrefix = "🥉 "
-
-                Dim valueText As String = $"📝 Words: {words}  |  💬 Messages: {messages}  |  🔤 Chars: {chars}"
-
-                DiscordEmbedHelper.AddFieldToEmbed(embedBuilder, $"{rankPrefix}{userName}", valueText, False)
-                rankCounter += 1
-
-                If rankCounter > 10 Then Exit For
-            Next
-        End Sub
-
-        ''' <summary>
         ''' Retrieves the default text channel.
         ''' </summary>
+        ''' <returns>The bot's configured text channel.</returns>
         Private Shared Function GetDefaultTextChannel() As DiscordChannel
             Return BotInstance.GetDefaultTextChannel()
         End Function

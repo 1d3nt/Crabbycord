@@ -247,89 +247,23 @@ Namespace Classes.MovieInformation
                 Return Nothing
             End If
             Dim poster As String = If(movieData.Poster = "N/A", Nothing, movieData.Poster)
-            Dim isOnPlex As Boolean = Await CheckIfMovieIsOnPlex(movieData.Title).ConfigureAwait(False)
+            Dim availability As String = String.Empty
+            Try
+                Dim plex As New Global.Crabbycord.Classes.PlexApiHandler.PlexService(_serverUrl, _plexApiKey, movieData.Title)
+                Dim match = Await plex.GetMediaElementFromPlex().ConfigureAwait(False)
+                If match IsNot Nothing Then availability = "**It's on Plex!**"
+            Catch ex As InvalidDataException
+                availability = "Plex availability unknown. Please try again later."
+            End Try
             Dim embed As New DiscordEmbedBuilder() With {
                     .Color = GetDefaultDiscordColor(),
                     .Title = If(String.IsNullOrEmpty(movieData.Title), "Unknown Title", $"{movieData.Title} ({movieData.Year})"),
-                        .Description = If(isOnPlex, "**It's on Plex!**", String.Empty)
+                        .Description = availability
                     }
             If Not String.IsNullOrWhiteSpace(poster) Then
                 embed.WithThumbnail(poster)
             End If
             Return embed
-        End Function
-
-        ''' <summary>
-        ''' Checks if the specified movie exists on the Plex server asynchronously.
-        ''' </summary>
-        ''' <param name="movieTitle">The title of the movie to check.</param>
-        ''' <returns>A task representing the asynchronous operation. The task result is True if the movie exists on Plex; otherwise, False.</returns>
-        Private Async Function CheckIfMovieIsOnPlex(movieTitle As String) As Task(Of Boolean)
-            Return Await FilmExistsAsync(_serverUrl, _plexApiKey, movieTitle).ConfigureAwait(False)
-        End Function
-
-        ''' <summary>
-        ''' Searches the Plex server for a film or TV show by title.
-        ''' </summary>
-        ''' <param name="baseUrl">The base URL of the Plex server.</param>
-        ''' <param name="token">The Plex authentication token.</param>
-        ''' <param name="filmTitle">The title of the film or show to search for.</param>
-        ''' <returns>Returns True if the film or show is found in the Plex library; otherwise, False.</returns>
-        Private Shared Async Function FilmExistsAsync(baseUrl As String, token As String, filmTitle As String) As Task(Of Boolean)
-            Dim responseContent As String = Await SendPlexSearchRequest(baseUrl, token, filmTitle).ConfigureAwait(False)
-            If String.IsNullOrEmpty(responseContent) Then
-                Return False
-            End If
-            Dim doc As XDocument = XDocument.Parse(responseContent)
-            If MovieExistsInPlex(doc, filmTitle) OrElse ShowExistsInPlex(doc, filmTitle) Then
-                Return True
-            End If
-            Return False
-        End Function
-
-        ''' <summary>
-        ''' Sends a search request to the Plex server and retrieves the response content.
-        ''' </summary>
-        ''' <param name="baseUrl">The base URL of the Plex server.</param>
-        ''' <param name="token">The Plex authentication token.</param>
-        ''' <param name="filmTitle">The title of the film or show to search for.</param>
-        ''' <returns>The response content as a string, or Nothing if the request fails.</returns>
-        Private Shared Async Function SendPlexSearchRequest(baseUrl As String, token As String, filmTitle As String) As Task(Of String)
-            Dim requestUrl As String = $"{baseUrl.TrimEnd("/"c)}/search?query={Uri.EscapeDataString(filmTitle)}&X-Plex-Token={token}"
-
-            Try
-                Dim response As HttpResponseMessage = Await BotHttpClient.Instance.GetAsync(requestUrl).ConfigureAwait(False)
-
-                If Not response.IsSuccessStatusCode Then
-                    Return Nothing
-                End If
-
-                Return Await response.Content.ReadAsStringAsync().ConfigureAwait(False)
-            Catch ex As Exception
-                Return Nothing
-            End Try
-        End Function
-
-        ''' <summary>
-        ''' Checks if a movie exists in the Plex library.
-        ''' </summary>
-        ''' <param name="doc">The XML document returned by the Plex API.</param>
-        ''' <param name="filmTitle">The title of the movie to search for.</param>
-        ''' <returns>True if the movie exists; otherwise, False.</returns>
-        Private Shared Function MovieExistsInPlex(doc As XDocument, filmTitle As String) As Boolean
-            Dim videoElements = doc.Descendants("Video")
-            Return (From video In videoElements Select video.Attribute("title")).Any(Function(titleAttribute) titleAttribute IsNot Nothing AndAlso String.Equals(titleAttribute.Value, filmTitle, StringComparison.OrdinalIgnoreCase))
-        End Function
-
-        ''' <summary>
-        ''' Checks if a TV show exists in the Plex library.
-        ''' </summary>
-        ''' <param name="doc">The XML document returned by the Plex API.</param>
-        ''' <param name="filmTitle">The title of the TV show to search for.</param>
-        ''' <returns>True if the TV show exists; otherwise, False.</returns>
-        Private Shared Function ShowExistsInPlex(doc As XDocument, filmTitle As String) As Boolean
-            Dim directoryElements = doc.Descendants("Directory").Where(Function(d) d.Attribute("type")?.Value = "show")
-            Return (From directoryElement In directoryElements Select directoryElement.Attribute("title")).Any(Function(titleAttribute) titleAttribute IsNot Nothing AndAlso String.Equals(titleAttribute.Value, filmTitle, StringComparison.OrdinalIgnoreCase))
         End Function
 
         ''' <summary>

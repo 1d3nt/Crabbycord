@@ -45,7 +45,7 @@
         ''' Parses the top TV shows data from the API response.
         ''' </summary>
         Private Shared Function ParseTopTvData(data As JObject) As JArray
-            Return CType(data("response")("data")("rows"), JArray)
+            Return TautulliApiHelper.ReadRows(data, "top_tv")
         End Function
 
         ''' <summary>
@@ -57,6 +57,7 @@
         ''' A <see cref="DiscordEmbed"/> representing the "Top 10" list of popular TV shows, or a message indicating no data was found.
         ''' </returns>
         Private Shared Function BuildTopTenEmbed(rows As JArray, commandContext As CommandContext) As DiscordEmbed
+            If rows Is Nothing Then Return Nothing
             Dim eb = DiscordEmbedHelper.BuildEmbed(
                     title:="📺 Top 10 Popular TV Shows",
                     footerText:="Globular Plex Stats",

@@ -45,7 +45,7 @@
         ''' Parses the top movies data from the API response.
         ''' </summary>
         Private Shared Function ParseTopMoviesData(data As JObject) As JArray
-            Return CType(data("response")("data")("rows"), JArray)
+            Return TautulliApiHelper.ReadRows(data, "top_movies")
         End Function
 
         ''' <summary>
@@ -62,6 +62,7 @@
         ''' If no data is available, the embed will display a message indicating that no trending movie data was found.
         ''' </remarks>
         Private Shared Function BuildTopTenEmbed(rows As JArray, commandContext As CommandContext) As DiscordEmbed
+            If rows Is Nothing Then Return Nothing
             Dim eb = DiscordEmbedHelper.BuildEmbed(
                     title:="🔥 Top 10 Popular Movies",
                     footerText:="Globular Plex Stats",

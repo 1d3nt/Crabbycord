@@ -137,6 +137,7 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="krabby.ico" />
+    <EmbeddedResource Include="Resources\StatsArtwork.png" LogicalName="Crabbycord.StatsArtwork.png" />
     <EmbeddedResource Include="Resources\DiscordLogoTransparent.png" />
     <EmbeddedResource Include="Resources\ngrok.exe" />
     <EmbeddedResource Include="Resources\memes.txt" />

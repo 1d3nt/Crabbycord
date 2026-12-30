@@ -44,7 +44,12 @@ Namespace Classes.PlexApiHandler
         Friend Async Function RetrieveMovieDataFromApi() As Task(Of DiscordEmbedBuilder)
             Logger.WriteLogToConsole($"[PLEX-DEBUG] Starting search for: '{_keywordSearch}'")
             
-            Dim mediaElement = Await GetMediaElementFromPlex().ConfigureAwait(False)
+            Dim mediaElement As XElement
+            Try
+                mediaElement = Await GetMediaElementFromPlex().ConfigureAwait(False)
+            Catch ex As InvalidDataException
+                Return New DiscordEmbedBuilder().WithTitle("Plex search unavailable").WithDescription("I couldn't check the library. Please try again later.")
+            End Try
             
             If mediaElement Is Nothing Then 
                 Logger.WriteLogToConsole("[PLEX-DEBUG] Final result: No media element found.")
@@ -59,50 +64,33 @@ Namespace Classes.PlexApiHandler
         ''' Sends a request to the Plex API and retrieves the matching media element.
         ''' </summary>
         ''' <returns>A task that represents the asynchronous operation. The task result contains an XElement if found; otherwise, Nothing.</returns>
-        Private Async Function GetMediaElementFromPlex() As Task(Of XElement)
-            Dim requestUrl = BuildPlexApiUrl()
-            
-            Dim response = Await SendHttpRequest(requestUrl).ConfigureAwait(False)
-            
-            If response Is Nothing Then 
-                Logger.WriteLogToConsole("[PLEX-DEBUG] XML Response was null.")
-                Return Nothing 
-            End If
-            
-            Return FindMatchingMediaElement(response)
-        End Function
-
-        ''' <summary>
-        ''' Constructs the Plex API URL based on the server URL, keyword search, and API key.
-        ''' </summary>
-        ''' <returns>The constructed Plex API URL.</returns>
-        Private Function BuildPlexApiUrl() As String
-            Return $"{_serverUrl.TrimEnd("/"c)}/search?query={Uri.EscapeDataString(_keywordSearch)}&X-Plex-Token={_apiKey}"
-        End Function
-
-        ''' <summary>
-        ''' Sends an HTTP GET request to the specified URL and retrieves the response content.
-        ''' </summary>
-        ''' <param name="url">The URL to send the request to.</param>
-        ''' <returns>A task that represents the asynchronous operation. The task result contains the response content as an XDocument, or Nothing if the request fails.</returns>
-        Private Shared Async Function SendHttpRequest(url As String) As Task(Of XDocument)
+        ''' <exception cref="InvalidDataException">
+        ''' Plex could not return a valid search response.
+        ''' </exception>
+        Friend Async Function GetMediaElementFromPlex() As Task(Of XElement)
+            Dim document As XDocument
             Try
+                Dim url = $"{_serverUrl.TrimEnd("/"c)}/search?query={Uri.EscapeDataString(_keywordSearch)}&X-Plex-Token={Uri.EscapeDataString(_apiKey)}"
                 Using response = Await BotHttpClient.Instance.GetAsync(url).ConfigureAwait(False)
-                    Logger.WriteLogToConsole($"[PLEX-DEBUG] HTTP Status Code: {CInt(response.StatusCode)} ({response.StatusCode})")
-                    
                     If Not response.IsSuccessStatusCode Then
-                        Return Nothing
+                        Logger.WriteLogToConsole($"[PLEX] Search failed (HTTP {CInt(response.StatusCode)}).")
+                        Throw New InvalidDataException("Plex rejected the search.")
                     End If
-                    
                     Dim content = Await response.Content.ReadAsStringAsync().ConfigureAwait(False)
-                    Logger.WriteLogToConsole($"[PLEX-DEBUG] XML content received. Length: {content.Length} characters.")
-                    
-                    Return XDocument.Parse(content)
+                    document = XDocument.Parse(content)
+                    If document.Root Is Nothing OrElse document.Root.Name.LocalName <> "MediaContainer" OrElse
+                        document.Root.Attribute("error") IsNot Nothing Then
+                        Throw New InvalidDataException("Unexpected Plex response.")
+                    End If
                 End Using
+            Catch ex As InvalidDataException
+                Throw
             Catch ex As Exception
-                Logger.WriteLogToConsole($"[PLEX-DEBUG] CRITICAL ERROR in SendHttpRequest: {ex.GetType().Name}")
-                Return Nothing
+                Logger.WriteLogToConsole($"[PLEX] Search failed ({ex.GetType().Name}).")
+                Throw New InvalidDataException("Plex search unavailable.")
             End Try
+
+            Return FindMatchingMediaElement(document)
         End Function
 
         ''' <summary>
@@ -180,13 +168,11 @@ Namespace Classes.PlexApiHandler
             Dim summary = mediaElement.Attribute("summary")?.Value
             Dim rating = mediaElement.Attribute("rating")?.Value
             Dim contentRating = mediaElement.Attribute("contentRating")?.Value
-            Dim thumb = mediaElement.Attribute("thumb")?.Value
-            Dim art = mediaElement.Attribute("art")?.Value
             Dim durationMs = mediaElement.Attribute("duration")?.Value
             
             Dim durationMinutes As Integer = CalculateDurationInMinutes(durationMs)
             
-            AddTitleAndThumbnail(embed, title, year, thumb, art)
+            AddTitle(embed, title, year)
             AddDescriptionAndColor(embed, summary)
             AddBasicFields(embed, contentRating, durationMinutes, rating)
             AddGenresAndCast(embed, mediaElement)
@@ -208,21 +194,13 @@ Namespace Classes.PlexApiHandler
         End Function
 
         ''' <summary>
-        ''' Adds the title and thumbnail or image to the embed.
+        ''' Sets the display title without exposing authenticated Plex artwork URLs.
         ''' </summary>
-        ''' <param name="embed">The DiscordEmbedBuilder to modify.</param>
-        ''' <param name="title">The title of the media.</param>
-        ''' <param name="year">The year of the media.</param>
-        ''' <param name="thumb">The thumbnail URL.</param>
-        ''' <param name="art">The art URL.</param>
-        Private Sub AddTitleAndThumbnail(embed As DiscordEmbedBuilder, title As String, year As String, thumb As String, art As String)
+        ''' <param name="embed">The outgoing Discord embed.</param>
+        ''' <param name="title">The display title.</param>
+        ''' <param name="year">The optional release year.</param>
+        Private Shared Sub AddTitle(embed As DiscordEmbedBuilder, title As String, year As String)
             embed.WithTitle(If(String.IsNullOrWhiteSpace(title), "Unknown Title", If(String.IsNullOrWhiteSpace(year), title, $"{title} ({year})")))
-            
-            If Not String.IsNullOrWhiteSpace(thumb) Then
-                embed.WithThumbnail($"{_serverUrl.TrimEnd("/"c)}{thumb}?X-Plex-Token={_apiKey}")
-            ElseIf Not String.IsNullOrWhiteSpace(art) Then
-                embed.WithImageUrl($"{_serverUrl.TrimEnd("/"c)}{art}?X-Plex-Token={_apiKey}")
-            End If
         End Sub
 
         ''' <summary>

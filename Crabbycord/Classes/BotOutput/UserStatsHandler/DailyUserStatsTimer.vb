@@ -1,5 +1,4 @@
 ﻿Imports System.Threading
-Imports Crabbycord.Classes.BotOutput.UserStatsHandler.Classes
 Imports Crabbycord.Classes.Utilities
 
 Namespace Classes.BotOutput.UserStatsHandler
@@ -7,6 +6,9 @@ Namespace Classes.BotOutput.UserStatsHandler
     ''' <summary>
     ''' Represents a timer-based mechanism for sending daily user interaction statistic updates.
     ''' </summary>
+    ''' <remarks>
+    ''' Delegates leaderboard rendering and delivery to <see cref="UserStatsImageSender"/>.
+    ''' </remarks>
     Friend MustInherit Class DailyUserStatsTimer
 
         ''' <summary>
@@ -67,55 +69,25 @@ Namespace Classes.BotOutput.UserStatsHandler
         ''' </summary>
         ''' <param name="obj">An object representing the timer event.</param>
         ''' <returns>A <see cref="Task"/> representing the asynchronous operation.</returns>
+        ''' <remarks>
+        ''' Empty reports are skipped. Retrieval, rendering and delivery failures are logged.
+        ''' </remarks>
         Private Shared Async Function ProcessTimerEvent(obj As Object) As Task
             Try
-                Dim statsResult = Await UserStatsRetrievalService.GetAllUserStatsAsync()
-
-                If statsResult?.Rows Is Nothing OrElse statsResult.Rows.Count = 0 Then
-                    Exit Function
-                End If
-
-                Dim embedBuilder = DiscordEmbedHelper.BuildEmbed(
-                    title:="📊 Daily User Activity Standings",
-                    footerText:="Tracking resets dynamically. Final showdown updates every Saturday night!"
-                )
-
-                AddUserRankingsToEmbed(embedBuilder, statsResult.Rows)
-
                 Dim channel = GetDefaultTextChannel()
-                Await channel.SendMessageAsync(embedBuilder)
+                Using typing As New UserStatsTyping(channel)
+                    Dim statsResult = Await UserStatsRetrievalService.GetAllUserStatsAsync().ConfigureAwait(False)
 
+                    If statsResult?.Rows Is Nothing OrElse statsResult.Rows.Count = 0 Then
+                        Exit Function
+                    End If
+
+                    Await UserStatsImageSender.SendAsync(channel, statsResult.Rows, isWeekly:=False).ConfigureAwait(False)
+                End Using
             Catch ex As Exception
                 Logger.WriteErrorToConsole("Error executing DailyUserStatsTimer loop", ex)
             End Try
         End Function
-
-        ''' <summary>
-        ''' Loops through the daily database results to map and build structured ranking entries with full metrics.
-        ''' </summary>
-        Private Shared Sub AddUserRankingsToEmbed(embedBuilder As DiscordEmbedBuilder, userStatsList As List(Of UserStatsData))
-            Dim rankCounter As Integer = 1
-
-            For Each stats As UserStatsData In userStatsList
-                Dim userName As String = If(Not String.IsNullOrEmpty(stats.Username), stats.Username, "Unknown User")
-
-                Dim words As String = stats.WordCount.ToString("N0")
-                Dim messages As String = stats.MessageCount.ToString("N0")
-                Dim chars As String = stats.CharacterCount.ToString("N0")
-
-                Dim rankPrefix As String = $"{rankCounter}. "
-                If rankCounter = 1 Then rankPrefix = "🥇 "
-                If rankCounter = 2 Then rankPrefix = "🥈 "
-                If rankCounter = 3 Then rankPrefix = "🥉 "
-
-                Dim valueText As String = $"📝 Words: {words}  |  💬 Messages: {messages}  |  🔤 Chars: {chars}"
-
-                DiscordEmbedHelper.AddFieldToEmbed(embedBuilder, $"{rankPrefix}{userName}", valueText, False)
-                rankCounter += 1
-
-                If rankCounter > 10 Then Exit For
-            Next
-        End Sub
 
         ''' <summary>
         ''' Retrieves the default text channel.
