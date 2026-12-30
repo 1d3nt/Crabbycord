@@ -29,8 +29,6 @@ Try these in Discord. The examples use the `.` prefix. The Seerr request command
 | In Discord | What Crabby does |
 | --- | --- |
 | `crabby request Hot Fuzz` | Searches Seerr and asks you to confirm the film and library. |
-| `.recentlyadded` | Shows recent film additions to Plex. |
-| `.topmovies` · `.toptv` | Ranks films and shows by play statistics. |
 | `.birthday list` | Lists upcoming birthdays, nearest first. |
 | `.whois @Sam` | Looks up a Discord member. |
 | `.dailystats` · `.weeklystats` | Shows today’s activity or this week’s standings. |
@@ -39,7 +37,7 @@ Try these in Discord. The examples use the `.` prefix. The Seerr request command
 | `.deal` | Finds the current top Steam deal. |
 | `.ping` | Checks Crabby’s connection to Discord. |
 
-Crabby also handles slash commands and responds to ordinary messages. The [command guide](https://simplecoders.com/crabbys-help.html) covers more examples, including weather, searches and chat triggers. For the latest prefix commands, see [UserCommands.vb](Crabbycord/Classes/BotCommands/Commands/UserCommands.vb).
+These are just a few examples. Crabby supports many more commands, including slash commands, and can also respond to ordinary chat messages. The [command guide](https://simplecoders.com/crabbys-help.html) covers more examples, including weather, searches and chat triggers. For the latest prefix commands, see [UserCommands.vb](Crabbycord/Classes/BotCommands/Commands/UserCommands.vb).
 
 ## ChatGPT and Gemini
 
@@ -192,7 +190,7 @@ Review the server-specific channel, role and owner settings in [AppConfig.vb](Cr
 
 Release builds register Crabby for Windows startup. For a manual test without that registration, build with `-c Debug` using the correct private resource.
 
-Start `Crabbycord.exe` and try `.ping` in a test channel. Then try `.birthday list` and `.recentlyadded` to check the local database and Plex connection separately.
+Start `Crabbycord.exe` and try `.ping` in a test channel. Then try `.birthday list` to check the local birthday database.
 
 ### Updating an installation
 
